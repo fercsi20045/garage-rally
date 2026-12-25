@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/Menu.unity
+    guid: c32f1082de6e231439ea4be2b123001e
+  - enabled: 1
+    path: Assets/Scenes/Track_0.unity
+    guid: 7aef196240dbc3f4db0749b0867a54a7
+  - enabled: 1
+    path: Assets/Scenes/Track_1.unity
+    guid: 17f8e20167e29da44aabe21b71e44ec7
+  - enabled: 1
+    path: Assets/Scenes/Track_2.unity
+    guid: cf6b020bc6b5ac24c976cad4d263c87f
+  - enabled: 1
+    path: Assets/Scenes/Track_3.unity
+    guid: b15706aa3480df54abea2d9b5ebbd5ec
+  - enabled: 1
+    path: Assets/Scenes/Track_4.unity
+    guid: 589e53ad73530fe4b8de1d8ad274c421
+  - enabled: 1
+    path: Assets/Scenes/Track_5.unity
+    guid: 41cf05d6e3594474eb6d5ac30f3c5a01
+  - enabled: 1
+    path: Assets/Scenes/Track_6.unity
+    guid: d0c814e2c45f65540b823297f1cbe6a9
+  - enabled: 1
+    path: Assets/Scenes/Track_7.unity
+    guid: 8eef673f773fb7b4c809739fd93a90c1
+  - enabled: 1
+    path: Assets/Scenes/Track_8.unity
+    guid: ccfef392e7b82b74ab974a1bd465aebd
+  - enabled: 1
+    path: Assets/Scenes/Track_9.unity
+    guid: fa8c5d09a427b394892f2021cc0108cc
+  - enabled: 1
+    path: Assets/Scenes/Track_10.unity
+    guid: 53e9bebfab56a034c84e46dbe77318a5
+  m_configObjects:
+    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
