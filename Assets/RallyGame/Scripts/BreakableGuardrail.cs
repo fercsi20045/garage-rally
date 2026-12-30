@@ -39,6 +39,14 @@ public class BreakableGuardrail : MonoBehaviour
         float k = speed > 6f ? slowFactor : Mathf.Lerp(0.84f, slowFactor, speed / 6f);
         crb.linearVelocity = new Vector3(carVel.x * k, carVel.y * 0.85f, carVel.z * k);
 
+        // 140 km/h-nál 10 HP sebzés, felfelé arányosan növekedve, legfeljebb 90 HP!
+        float kmh = Mathf.Max(speed * 3.6f, car.SpeedKmh);
+        if (kmh >= 140f)
+        {
+            float dmg = Mathf.Clamp((kmh / 140f) * 10f, 10f, 90f);
+            car.TakeDamageDirect(dmg, transform.position);
+        }
+
         // Kifelé és felfelé repülő korlát animáció
         Vector3 dir = speed > 1f ? carVel.normalized : transform.forward;
         vel = dir * Mathf.Clamp(speed * 0.55f, 5f, 16f) + transform.right * Random.Range(-3.5f, 3.5f) + Vector3.up * Random.Range(3.2f, 5.5f);

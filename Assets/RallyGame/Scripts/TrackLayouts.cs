@@ -13,6 +13,8 @@ public enum BiomeType
     Desert = 8,     // 8: Vörös Kanyon — sivatagi vörös sziklák & kaktuszok
     TataCity = 9,   // 9: Tata – Kossuth tér — történelmi belváros másolata
     SkyCloud = 10,  // 10: Égi Versenypálya — felhők feletti széles lebegő pálya
+    TataLake = 11,  // 11: Tata Öreg-tó — valódi tó körvonala, erdő, házak, csövesek & nyugdíjasok
+    RickMorty = 12, // 12: Rick és Morty – Multiverzum: 5 portállal összekötött dimenzió!
 }
 
 // 10 teljesen eltérő terepű, egyedi dizájnú versenypálya — köztük a tatai Kossuth tér valósághű másolata!
@@ -331,6 +333,60 @@ public static class TrackLayouts
             hillHeight = 2.6f,
             jumpCount = 4,
             jumpHeight = 1.40f,
+            defaultWeather = WeatherType.Sunny,
+        },
+        // 11: Tata Öreg-tó — a mellékelt térkép pontos körvonala körbe a tó körül!
+        new Layout
+        {
+            name = "Tata Öreg-tó", sceneName = "Track_11", biomeLabel = "Valódi tatai Öreg-tó, Óváros, Kertváros & Kálvária-domb",
+            subtitle = "Körbe az Öreg-tó partján: házak, erdők, Koccintós-dobáló csövesek és sétáló nyugdíjasok!",
+            seed = 888,
+            biome = BiomeType.TataLake,
+            width = 16.5f,
+            hasBridge = false,
+            hasTunnel = false,
+            hasLakeJump = false,
+            points = new[]
+            {
+                // Északi part (Tata belváros / vár-sétány, rajt-cél)
+                new Vector2(-115, 290), new Vector2(-45, 315), new Vector2(35, 308), new Vector2(105, 260),
+                // Keleti part (Kertváros vonala)
+                new Vector2(165, 198), new Vector2(215, 132), new Vector2(238, 52), new Vector2(228, -34),
+                new Vector2(212, -112), new Vector2(246, -182), new Vector2(238, -242),
+                // Délkelet (Által-ér kanyar)
+                new Vector2(204, -286), new Vector2(138, -298), new Vector2(72, -268), new Vector2(18, -238),
+                // Délnyugat (Remeteség / Fácánoskert)
+                new Vector2(-48, -206), new Vector2(-112, -152), new Vector2(-158, -76), new Vector2(-168, 12),
+                // Nyugati part (Kálvária-domb / Óváros)
+                new Vector2(-152, 92), new Vector2(-134, 162), new Vector2(-158, 224), new Vector2(-142, 268),
+            },
+            startPoint = new Vector3(-40, 0, 314),
+            gravelRanges = new[] { 0.42f, 0.72f },
+            cobbleRanges = new[] { 0.0f, 0.14f, 0.90f, 1.0f },
+            hillHeight = 0.6f,
+            jumpCount = 0,
+            jumpHeight = 0f,
+            defaultWeather = WeatherType.Sunny,
+        },
+        // 12: Rick és Morty – Multiverzum (Rickék háza -> Froopyland -> Microverse -> Citadella -> Gazorpazorp -> Sikító Nap -> Rickék háza!)
+        new Layout
+        {
+            name = "Rick és Morty", sceneName = "Track_12",
+            biomeLabel = "Rickék háza + 5 portállal összekötött dimenzió",
+            subtitle = "Froopyland, Microverse, Citadella, Gazorpazorp és a Sikító Nap Földje!",
+            seed = 137,
+            biome = BiomeType.RickMorty,
+            width = 18.0f,
+            hasBridge = false,
+            hasTunnel = false,
+            hasLakeJump = false,
+            points = new[] { new Vector2(0, -75), new Vector2(0, 35), new Vector2(0, 110) },
+            startPoint = new Vector3(0, 0, 35),
+            gravelRanges = new float[0],
+            cobbleRanges = new float[0],
+            hillHeight = 0f,
+            jumpCount = 0,
+            jumpHeight = 0f,
             defaultWeather = WeatherType.Sunny,
         },
     };

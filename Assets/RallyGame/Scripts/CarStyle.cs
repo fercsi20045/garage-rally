@@ -96,7 +96,16 @@ public class CarStyle
         string json = PlayerPrefs.GetString("carStyle_v3", "");
         if (!string.IsNullOrEmpty(json))
         {
-            try { return JsonUtility.FromJson<CarStyle>(json); } catch { }
+            try
+            {
+                var loaded = JsonUtility.FromJson<CarStyle>(json);
+                if (loaded != null)
+                {
+                    loaded.carModel = Mathf.Clamp(loaded.carModel, 0, CarModels.Count - 1);
+                    return loaded;
+                }
+            }
+            catch { }
         }
         var def = new CarStyle();
         var av = DriverAvatars.Get(def.avatar);

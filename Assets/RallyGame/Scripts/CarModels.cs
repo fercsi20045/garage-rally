@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // A választható járművek (egységesített azonos teljesítménnyel és sebességgel minden típus között):
-// RALLY, DRIFT, VERSENY, KLASSZIKUS, 1 db GOKART és EXTRA (Bevásárlókocsi + Babajáróka).
+// RALLY, DRIFT, VERSENY, KLASSZIKUS és EXTRA (Bevásárlókocsi, Babajáróka, stb.).
 // Mindkét oldalon valósághű, szimmetrikus 3D alufelnikkel és féktárcsával!
 public static class CarModels
 {
@@ -30,13 +30,15 @@ public static class CarModels
         Texture2D preview;
         public string MeshResourceFile => string.IsNullOrEmpty(baseMeshFile) ? file : baseMeshFile;
         public bool IsProcedural => file == "shopping-cart" || file == "baby-walker" || file == "race-formula"
-            || file == "battle-bus" || file == "batmobile" || file == "lowrider" || file == "hearse" || file == "hunter-car" || file == "bathtub";
+            || file == "battle-bus" || file == "batmobile" || file == "lowrider" || file == "hearse"
+            || file == "hunter-car" || file == "bathtub" || file == "police-car"
+            || file == "ecto-1" || file == "rick-ship";
         public GameObject Prefab => prefab ? prefab : (prefab = Resources.Load<GameObject>(Dir + MeshResourceFile));
         public Texture2D Preview => preview ? preview : (preview = Resources.Load<Texture2D>(Dir + "Previews/" + file)
                                   ?? (string.IsNullOrEmpty(baseMeshFile) ? null : Resources.Load<Texture2D>(Dir + "Previews/" + baseMeshFile)));
     }
 
-    public static readonly string[] TierNames = { "RALLY", "DRIFT", "VERSENY", "KLASSZIKUS", "GOKART", "EXTRA" };
+    public static readonly string[] TierNames = { "RALLY", "DRIFT", "VERSENY", "KLASSZIKUS", "EXTRA" };
 
     public static readonly Entry[] All =
     {
@@ -46,7 +48,7 @@ public static class CarModels
 
         // --- RALLY ---
         new Entry { name = "Terep Raid Dakar",    file = "suv",              tier = "RALLY", tierIndex = 1, drive = "AWD", price = 0 },
-        new Entry { name = "Terep Elfogo RX",     file = "police",           tier = "RALLY", tierIndex = 1, drive = "AWD", price = 1100 },
+        new Entry { name = "Rendőrautó",          file = "police-car",       tier = "RALLY", tierIndex = 1, drive = "AWD", price = 0 },
         new Entry { name = "Group B Turbo",       file = "hatchback-sports", tier = "RALLY", tierIndex = 2, drive = "AWD", price = 0 },
         new Entry { name = "Safari Rally Szedán", file = "safari-rally",     baseMeshFile = "sedan-sports", tier = "RALLY", tierIndex = 2, drive = "AWD", price = 1500 },
         new Entry { name = "Sport Szedán B",      file = "sedan-sports",     tier = "RALLY", tierIndex = 2, drive = "AWD", price = 1600 },
@@ -64,9 +66,6 @@ public static class CarModels
         new Entry { name = "Le Mans Prototípus",  file = "race-future",      tier = "VERSENY", tierIndex = 5, drive = "AWD", price = 3200 },
         new Entry { name = "Formula Apex F1",     file = "race-formula",     tier = "VERSENY", tierIndex = 5, drive = "RWD", price = 3500 },
 
-        // --- GOKART ---
-        new Entry { name = "Gokart",              file = "kart-oobi",        tier = "GOKART", tierIndex = 6, drive = "RWD", price = 500, excludeFromRandomAi = true },
-
         // --- EXTRA ---
         new Entry { name = "Bevásárlókocsi",      file = "shopping-cart",    tier = "EXTRA",  tierIndex = 0, drive = "AWD", price = 0,   excludeFromRandomAi = true },
         new Entry { name = "Babajáróka",          file = "baby-walker",      tier = "EXTRA",  tierIndex = 0, drive = "AWD", price = 0,   excludeFromRandomAi = true },
@@ -76,6 +75,8 @@ public static class CarModels
         new Entry { name = "Halottaskocsi",       file = "hearse",           tier = "EXTRA",  tierIndex = 0, drive = "RWD", price = 0,   excludeFromRandomAi = true },
         new Entry { name = "Vadász Terepjáró",    file = "hunter-car",       tier = "EXTRA",  tierIndex = 0, drive = "AWD", price = 0,   excludeFromRandomAi = true },
         new Entry { name = "Zuhanykád",           file = "bathtub",          tier = "EXTRA",  tierIndex = 0, drive = "AWD", price = 0,   excludeFromRandomAi = true },
+        new Entry { name = "Szellemirtók Ecto-1", file = "ecto-1",           tier = "EXTRA",  tierIndex = 0, drive = "AWD", price = 0,   excludeFromRandomAi = true },
+        new Entry { name = "Rick űrhajója",       file = "rick-ship",        tier = "EXTRA",  tierIndex = 0, drive = "AWD", price = 0,   excludeFromRandomAi = true },
     };
 
     public static readonly string[] WheelStyleNames = { "Gyári", "Verseny", "Sötét", "Klasszikus", "Terep", "Turbó-tárcsa" };
@@ -159,6 +160,18 @@ public static class CarModels
         DestroyChildIfExists(root, "Model");
         DestroyChildIfExists(chassis, "Model");
         DestroyChildIfExists(chassis, "SeatedDriver");
+        DestroyChildIfExists(chassis, "RobinPassenger");
+        DestroyChildIfExists(chassis, "MortyPassenger");
+        var oldRobin = chassis.GetComponent<BatRobinGrapple>();
+        if (oldRobin != null) Object.DestroyImmediate(oldRobin);
+        var oldMorty = chassis.GetComponent<MortyPortalEscape>();
+        if (oldMorty != null) Object.DestroyImmediate(oldMorty);
+        var oldBusDrop = chassis.GetComponent<BattleBusDropper>();
+        if (oldBusDrop != null) Object.DestroyImmediate(oldBusDrop);
+        var oldTubDrain = chassis.GetComponent<BathtubDrain>();
+        if (oldTubDrain != null) Object.DestroyImmediate(oldTubDrain);
+        var oldMoney = chassis.GetComponent<LowriderMoneySpray>();
+        if (oldMoney != null) Object.DestroyImmediate(oldMoney);
         var piv = new Transform[4];
         for (int i = 0; i < 4; i++)
         {
@@ -169,7 +182,6 @@ public static class CarModels
         }
 
         var entry = Get(s.carModel);
-        bool isKart = entry.tier == "GOKART";
         bool isCart = entry.file == "shopping-cart";
         bool isWalker = entry.file == "baby-walker";
         bool isBus = entry.file == "battle-bus";
@@ -178,7 +190,10 @@ public static class CarModels
         bool isHearse = entry.file == "hearse";
         bool isHunter = entry.file == "hunter-car";
         bool isTub = entry.file == "bathtub";
-        bool isCustomExtra = isBus || isBat || isLow || isHearse || isHunter || isTub;
+        bool isPolice = entry.file == "police-car";
+        bool isEcto = entry.file == "ecto-1";
+        bool isRick = entry.file == "rick-ship";
+        bool isCustomExtra = isBus || isBat || isLow || isHearse || isHunter || isTub || isPolice || isEcto || isRick;
         bool isFormula = entry.file == "race-formula";
         bool isNovelty = isCart || isWalker;
 
@@ -246,7 +261,7 @@ public static class CarModels
             ProceduralCarBuilder.AttachClassBodykit(entry.file, model.transform, bodyBounds, s);
         }
 
-        CarAccessories.Attach(root, model.transform, bodyBounds, s, isKart, isNovelty || isCustomExtra, isFormula);
+        CarAccessories.Attach(root, model.transform, bodyBounds, s, false, isNovelty || isCustomExtra, isFormula);
 
         if (withSeatedDriver)
         {
@@ -256,14 +271,18 @@ public static class CarModels
             float bodyBotY = bodyBounds.min.y * scale + model.transform.localPosition.y;
             float sizeRatio = Mathf.Clamp(Mathf.Sqrt((bodyH / 1.38f) * (bodyW / 1.80f)), 0.74f, 1.12f);
 
-            bool isClosedRoof = !isKart && !isNovelty && !isFormula && !isLow && !isBat && !isTub;
+            bool isClosedRoof = !isNovelty && !isFormula && !isLow && !isBat && !isTub && !isRick;
             float xOff = -0.28f * Mathf.Clamp(bodyW / 1.80f, 0.85f, 1.12f);
-            bool centerSeat = isKart || isNovelty || isFormula || isTub || entry.MeshResourceFile.StartsWith("race");
+            bool centerSeat = isNovelty || isFormula || isTub || entry.MeshResourceFile.StartsWith("race");
+
+            // Bevásárlókocsi és Babajáróka: a sofőr arányosan felnagyítva, hogy X/Y szélei kitöltsék a járművet!
+            float cartScale = Mathf.Clamp((0.59f * scale) / 0.275f, 2.0f, 2.45f);
+            float walkerScale = Mathf.Clamp((0.47f * scale) / 0.275f, 1.85f, 2.25f);
 
             Vector3 seatPos = isWalker
-                ? new Vector3(0f, 0.80f, -0.08f)
+                ? new Vector3(0f, 0.79f, -0.14f)
                 : (isCart
-                    ? new Vector3(0f, 0.78f, -0.18f)
+                    ? new Vector3(0f, 0.68f, -0.10f)
                     : (isBus
                         ? new Vector3(-0.34f, 0.90f, 0.82f)
                         : (isBat
@@ -274,18 +293,22 @@ public static class CarModels
                                     ? new Vector3(0f, 0.62f, -0.06f)
                                     : (isHearse
                                         ? new Vector3(xOff, 0.54f, 0.30f)
-                                        : (isHunter
-                                            ? new Vector3(xOff, 0.74f, 0.06f)
-                                            : (isFormula
-                                                ? new Vector3(0f, 0.30f, -0.06f)
-                                                : (isKart
-                                                    ? new Vector3(0f, 0.50f, -0.15f)
-                                                    : (centerSeat
-                                                        ? new Vector3(0f, bodyBotY + bodyH * 0.24f, -0.08f)
-                                                        : new Vector3(xOff, bodyBotY + bodyH * 0.30f, -0.04f)))))))))));
+                                        : (isPolice
+                                            ? new Vector3(xOff, 0.56f, 0.08f)
+                                            : (isEcto
+                                                ? new Vector3(xOff, 0.54f, 0.14f)
+                                                : (isRick
+                                                    ? new Vector3(-0.36f, 0.62f, -0.04f)
+                                                    : (isHunter
+                                                        ? new Vector3(xOff, 0.74f, 0.06f)
+                                                        : (isFormula
+                                                            ? new Vector3(0f, 0.30f, -0.06f)
+                                                            : (centerSeat
+                                                                ? new Vector3(0f, bodyBotY + bodyH * 0.24f, -0.08f)
+                                                                : new Vector3(xOff, bodyBotY + bodyH * 0.30f, -0.04f)))))))))))));
 
-            float drvScale = isKart ? 0.98f
-                           : (isNovelty ? 0.92f
+            float drvScale = isCart ? cartScale
+                           : (isWalker ? walkerScale
                            : (isFormula ? 0.78f
                            : (isBat ? 0.86f
                            : (isTub ? 0.90f
@@ -304,16 +327,42 @@ public static class CarModels
                 if (0.76f * drvScale > avail)
                     drvScale = Mathf.Clamp(avail / 0.76f, 0.64f, drvScale);
             }
-            DriverRig.BuildSeated(chassis, s, seatPos, drvScale, !isKart && !isNovelty && !isFormula && !isCustomExtra);
+            var drv = DriverRig.BuildSeated(chassis, s, seatPos, drvScale, !isNovelty && !isFormula && !isCustomExtra);
+            if (isWalker && drv != null)
+                ProceduralCarBuilder.BuildWalkerLegs(drv, s.suitColor.a > 0.05f ? s.suitColor : DriverAvatars.Get(s.avatar).suitColor);
+
+            if (isBat)
+            {
+                var robin = ProceduralCarBuilder.BuildRobinPassenger(chassis, new Vector3(0.30f, 0.44f, -0.08f), 0.82f);
+                var grapple = chassis.gameObject.AddComponent<BatRobinGrapple>();
+                grapple.robin = robin.transform;
+                grapple.gunTip = FindDeep(robin.transform, "GrappleTip");
+                grapple.cape = FindDeep(robin.transform, "RobinCape");
+            }
+            if (isRick)
+            {
+                var morty = ProceduralCarBuilder.BuildMortyPassenger(chassis, new Vector3(0.36f, 0.62f, -0.04f), 0.84f);
+                var mp = chassis.gameObject.AddComponent<MortyPortalEscape>();
+                mp.morty = morty.transform;
+                mp.doorPivot = FindDeep(model.transform, "RickDoorPivot");
+                mp.portalGunTip = FindDeep(morty.transform, "PortalGunTip");
+            }
         }
+
+        if (isBus)
+            chassis.gameObject.AddComponent<BattleBusDropper>();
+        if (isTub)
+            chassis.gameObject.AddComponent<BathtubDrain>();
+        if (isLow)
+            chassis.gameObject.AddComponent<LowriderMoneySpray>();
 
         // Méretarányos kerekek felrakása MINDKÉT oldalra (látható külső kiállás, whitewall/terep/alufelni!)
         float wheelSizeScale = Mathf.Clamp(s.wheelScale, 0.94f, 1.16f);
         float avgDiam = 0f;
         float bodyHalfW = bodyBounds.extents.x * scale;
         bool isSuv = entry.file == "suv" || entry.file == "suv-luxury" || isHunter;
-        bool isSedanOrRally = !isNovelty && !isKart && !isFormula && !isBus && !isBat && !isLow && !isHearse && !isSuv;
-        bool hasWhitewall = isLow || isHearse;
+        bool isSedanOrRally = !isNovelty && !isFormula && !isBus && !isBat && !isLow && !isHearse && !isSuv;
+        bool hasWhitewall = isLow || isHearse || isEcto;
         float widthScale = isFormula ? 1.15f : (isBat ? 1.08f : (isSuv || isBus ? 1.02f : 0.94f));
 
         for (int i = 0; i < 4; i++)
@@ -329,8 +378,7 @@ public static class CarModels
                         : (isSuv ? 0.80f
                         : (isHearse ? 0.76f
                         : (isLow ? 0.74f
-                        : (isKart ? 0.50f
-                        : (isSedanOrRally ? Mathf.Max(0.72f, WorldHeight(mw[i])) : Mathf.Max(0.68f, WorldHeight(mw[i]))))))))));
+                        : (isSedanOrRally ? Mathf.Max(0.72f, WorldHeight(mw[i])) : Mathf.Max(0.68f, WorldHeight(mw[i])))))))));
             float targetH = (isNovelty ? (isWalker ? 0.38f : 0.42f) : baseH) * wheelSizeScale;
             avgDiam += targetH * 0.25f;
 
@@ -352,9 +400,23 @@ public static class CarModels
             else
             {
                 int styleIdx = isBat ? 0 : isFormula ? 1 : (isLow ? 3 : (isSuv ? 4 : s.wheelStyle));
-                Color rimCol = (isBat || isTub) ? new Color(0.92f, 0.94f, 0.97f) : (isFormula ? s.patternColor : (isLow ? new Color(0.96f, 0.78f, 0.18f) : s.wheelColor));
+                Color rimCol = (isBat || isTub || isEcto) ? new Color(0.92f, 0.94f, 0.97f) : (isRick ? new Color(0.36f, 0.38f, 0.42f) : (isFormula ? s.patternColor : (isLow ? new Color(0.96f, 0.78f, 0.18f) : s.wheelColor)));
                 Color hubOverride = isBat ? new Color(0.92f, 0.08f, 0.06f) : Color.clear;
                 var nw = BuildRealisticAlloyWheel(styleIdx, targetH, rimCol, isLeft, i < 2, widthScale, hasWhitewall, hubOverride);
+                if (isLow)
+                {
+                    var dollar = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    dollar.name = "DollarEmblem";
+                    dollar.transform.SetParent(nw.transform, false);
+                    float outS = isLeft ? -1f : 1f;
+                    dollar.transform.localPosition = new Vector3(outS * (targetH * 0.24f * widthScale * 1.06f), 0f, 0f);
+                    dollar.transform.localRotation = Quaternion.Euler(0f, isLeft ? 90f : -90f, 0f);
+                    dollar.transform.localScale = Vector3.one * (targetH * 0.46f);
+                    Object.DestroyImmediate(dollar.GetComponent<Collider>());
+                    var dMat = new Material(Shader.Find("Sprites/Default") ?? CarShader);
+                    dMat.mainTexture = ProceduralTextures.DollarRimIcon();
+                    dollar.GetComponent<MeshRenderer>().sharedMaterial = dMat;
+                }
                 nw.transform.SetParent(piv[i], false);
                 nw.transform.localPosition = Vector3.zero;
                 Object.DestroyImmediate(mw[i].gameObject);

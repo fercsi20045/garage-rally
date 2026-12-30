@@ -38,6 +38,12 @@ public static class ProceduralCarBuilder
             return BuildHunterCar(s, out bodyBounds);
         if (id == "bathtub")
             return BuildBathtub(s, out bodyBounds);
+        if (id == "police-car")
+            return BuildPoliceCar(s, out bodyBounds);
+        if (id == "ecto-1")
+            return BuildEcto1(s, out bodyBounds);
+        if (id == "rick-ship")
+            return BuildRickShip(s, out bodyBounds);
         return BuildFormulaCar(s, out bodyBounds);
     }
 
@@ -57,7 +63,6 @@ public static class ProceduralCarBuilder
         Color interior = new Color(0.06f, 0.06f, 0.07f);
         Color seatCol = new Color(0.09f, 0.09f, 0.11f);
         Color flame = new Color(1.0f, 0.44f, 0.08f);
-        Material glass = CarModels.GetGlassMaterialPublic();
 
         var body = new GameObject("body");
         body.transform.SetParent(model.transform, false);
@@ -123,21 +128,7 @@ public static class ProceduralCarBuilder
         Part(PrimitiveType.Cube, "BatDash", body.transform, new Vector3(0f, 0.60f, 0.44f), new Vector3(1.52f, 0.16f, 0.20f), interior, 2);
         Part(PrimitiveType.Cube, "BatDashRed", body.transform, new Vector3(0f, 0.69f, 0.44f), new Vector3(1.52f, 0.02f, 0.20f), red, 0);
 
-        // Jellegzetes két íves első buborék-szélvédő + targa bukó-ív + piros-fehér villogó + hátsó kupola
-        foreach (float sx in new[] { -0.37f, 0.37f })
-        {
-            var pod = new GameObject("BatWindshieldBubble");
-            pod.transform.SetParent(body.transform, false);
-            pod.transform.localPosition = new Vector3(sx, 0.66f, 0.26f);
-            pod.AddComponent<MeshFilter>().sharedMesh = ProceduralCarMesh.BuildDome("BatWindPod", 0.38f, 0.38f, 0.42f);
-            pod.AddComponent<MeshRenderer>().sharedMaterial = glass;
-        }
-        var d2 = new GameObject("BatCanopyRear");
-        d2.transform.SetParent(body.transform, false);
-        d2.transform.localPosition = new Vector3(0f, 0.68f, -0.96f);
-        d2.AddComponent<MeshFilter>().sharedMesh = ProceduralCarMesh.BuildDome("BatDomeRear", 0.72f, 0.36f, 0.54f);
-        d2.AddComponent<MeshRenderer>().sharedMaterial = glass;
-
+        // Nyitott utastér üvegek és buborékkupola nélkül (Robin az anyósülésen!)
         // Középső targa roll-bar ív + ikonikus piros-fehér Bat-villogó felül
         Part(PrimitiveType.Cube, "BatTargaTop", body.transform, new Vector3(0f, 1.00f, -0.34f), new Vector3(1.38f, 0.08f, 0.16f), hull, 0);
         Strip(body.transform, new Vector3(-0.70f, 1.045f, -0.34f), new Vector3(0.70f, 1.045f, -0.34f), 0.022f, red);
@@ -388,18 +379,19 @@ public static class ProceduralCarBuilder
         Color chrome = new Color(0.92f, 0.94f, 0.96f);
         Color cabinVelvet = new Color(0.14f, 0.10f, 0.07f);
         Texture2D tigerTex = ProceduralTextures.TigerPrint();
+        Texture2D chicanoTex = ProceduralTextures.ChicanoEngraving();
 
         var body = new GameObject("body");
         body.transform.SetParent(model.transform, false);
 
-        // Nyújtott, lágy ívű 60-as évekbeli amerikai cabrio gépháztető & hátfal + ajtókivágás az üléseknek
+        // Nyújtott, lágy ívű csikánó gravírozott cabrio gépháztető & hátfal + nyitható ajtók!
         var secsFront = new[]
         {
             new ProceduralCarMesh.CarSection(0.42f, 0.86f, 0.90f, 0.76f, 0.18f, 0.58f, 0.68f, 0.70f),
             new ProceduralCarMesh.CarSection(1.12f, 0.88f, 0.92f, 0.72f, 0.18f, 0.58f, 0.67f, 0.70f),
             new ProceduralCarMesh.CarSection(1.98f, 0.82f, 0.86f, 0.64f, 0.19f, 0.52f, 0.61f, 0.64f),
         };
-        MeshPart(ProceduralCarMesh.BuildCarShell("LowFrontHull", secsFront, 1.34f, -1.34f, 0.43f, 0.24f), "LowFrontHull", body.transform, bodyGold, 1, null, bodyBounds);
+        TexturedMeshPart(ProceduralCarMesh.BuildCarShell("LowFrontHull", secsFront, 1.34f, -1.34f, 0.43f, 0.24f), "LowFrontHull", body.transform, chicanoTex, Color.white, 1);
 
         var secsRear = new[]
         {
@@ -407,19 +399,30 @@ public static class ProceduralCarBuilder
             new ProceduralCarMesh.CarSection(-1.25f, 0.88f, 0.92f, 0.72f, 0.18f, 0.58f, 0.67f, 0.68f),
             new ProceduralCarMesh.CarSection(-0.56f, 0.86f, 0.90f, 0.74f, 0.18f, 0.58f, 0.68f, 0.69f),
         };
-        MeshPart(ProceduralCarMesh.BuildCarShell("LowRearHull", secsRear, 1.34f, -1.34f, 0.43f, 0.24f), "LowRearHull", body.transform, bodyGold, 1, null, bodyBounds);
+        TexturedMeshPart(ProceduralCarMesh.BuildCarShell("LowRearHull", secsRear, 1.34f, -1.34f, 0.43f, 0.24f), "LowRearHull", body.transform, chicanoTex, Color.white, 1);
 
-        // Nyitott utastér alváz & ajtóoldalfalak, hogy a tigrismintás ülések teljes pompában látszódjanak!
+        // Nyitott utastér alváz & NYITHATÓ bal/jobb gravírozott ajtók (30% HP-nként kiszálló bikinis utasok!)
         Part(PrimitiveType.Cube, "CabFloorPan", body.transform, new Vector3(0f, 0.24f, -0.06f), new Vector3(1.62f, 0.12f, 1.12f), cabinVelvet, 2);
         foreach (float sx in new[] { -1f, 1f })
         {
-            Part(PrimitiveType.Cube, "DoorSideLiner", body.transform, new Vector3(sx * 0.81f, 0.44f, -0.06f), new Vector3(0.14f, 0.36f, 1.06f), bodyGold, 1);
-            TexturedPart(PrimitiveType.Cube, "DoorTigerTrim", body.transform, new Vector3(sx * 0.73f, 0.46f, -0.06f), new Vector3(0.03f, 0.22f, 0.94f), tigerTex, Color.white, 2);
+            var doorPivot = new GameObject(sx < 0 ? "LowDoorPivotL" : "LowDoorPivotR").transform;
+            doorPivot.SetParent(body.transform, false);
+            doorPivot.localPosition = new Vector3(sx * 0.81f, 0.44f, 0.46f);
+            TexturedPart(PrimitiveType.Cube, "DoorSideLiner", doorPivot, new Vector3(0f, 0f, -0.52f), new Vector3(0.14f, 0.36f, 1.06f), chicanoTex, Color.white, 1);
+            TexturedPart(PrimitiveType.Cube, "DoorTigerTrim", doorPivot, new Vector3(-sx * 0.08f, 0.02f, -0.52f), new Vector3(0.03f, 0.22f, 0.94f), tigerTex, Color.white, 2);
+            Part(PrimitiveType.Cube, "DoorHandle", doorPivot, new Vector3(sx * 0.085f, 0.10f, -0.82f), new Vector3(0.035f, 0.04f, 0.18f), chrome, 1);
+
             Part(PrimitiveType.Cube, "ChromeSideSpear", body.transform, new Vector3(sx * 0.89f, 0.48f, -0.02f), new Vector3(0.03f, 0.055f, 3.74f), chrome, 1);
-            Part(PrimitiveType.Cube, "TailFinGold", body.transform, new Vector3(sx * 0.77f, 0.71f, -1.56f), new Vector3(0.09f, 0.18f, 0.88f), bodyGold, 1);
+            TexturedPart(PrimitiveType.Cube, "TailFinGold", body.transform, new Vector3(sx * 0.77f, 0.71f, -1.56f), new Vector3(0.09f, 0.18f, 0.88f), chicanoTex, Color.white, 1);
             var tip = Part(PrimitiveType.Cylinder, "ChromePipe", body.transform, new Vector3(sx * 0.54f, 0.20f, -2.06f), new Vector3(0.09f, 0.18f, 0.09f), chrome, 1);
             tip.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
         }
+
+        // 3 stilizált bikinis utas (elöl jobb + hátul bal + hátul jobb) — nincs ütköződobozuk!
+        var lowPass = model.AddComponent<LowriderPassengers>();
+        lowPass.passengers[0] = BuildBeachPassenger(body.transform, new Vector3( 0.34f, 0.50f,  0.02f), new Color(0.98f, 0.26f, 0.62f), new Color(0.18f, 0.10f, 0.06f), 0).transform;
+        lowPass.passengers[1] = BuildBeachPassenger(body.transform, new Vector3(-0.34f, 0.52f, -0.46f), new Color(0.12f, 0.84f, 0.88f), new Color(0.92f, 0.76f, 0.30f), 1).transform;
+        lowPass.passengers[2] = BuildBeachPassenger(body.transform, new Vector3( 0.34f, 0.52f, -0.46f), new Color(1.00f, 0.46f, 0.22f), new Color(0.14f, 0.08f, 0.06f), 2).transform;
 
         // TIGRISMINTÁS PLÜSS ÜLÉSEK (első sport-üléspad + hátsó pamlag + fejtámlák + kormány + tigris dobókocka!)
         foreach (float sx in new[] { -0.34f, 0.34f })
@@ -703,7 +706,9 @@ public static class ProceduralCarBuilder
 
         foreach (float sz in new[] { -1f, 1f })
         {
-            Part(PrimitiveType.Sphere, "DeerEye", headRoot, new Vector3(0.13f, 0.036f, sz * 0.074f), new Vector3(0.038f, 0.032f, 0.026f), darkHoof, 0);
+            // Oh Deer stílusú nagy, kifejező fehér szemek + apró fekete pupilla!
+            Part(PrimitiveType.Sphere, "DeerEyeWhite", headRoot, new Vector3(0.125f, 0.042f, sz * 0.072f), new Vector3(0.068f, 0.066f, 0.046f), Color.white, 0);
+            Part(PrimitiveType.Sphere, "DeerEye", headRoot, new Vector3(0.145f, 0.042f, sz * 0.090f), new Vector3(0.032f, 0.032f, 0.022f), darkHoof, 0);
             Vector3[] earPts = { new Vector3(-0.02f, 0.07f, sz * 0.05f), new Vector3(-0.06f, 0.16f, sz * 0.11f), new Vector3(-0.09f, 0.25f, sz * 0.14f) };
             TexturedMeshPart(ProceduralCarMesh.BuildTubeChain("DeerEarOuter", earPts, new[] { 0.025f, 0.044f, 0.012f }, new[] { 0.016f, 0.022f, 0.008f }, 8), "DeerEarOuter", headRoot, coatTex, Color.white, 2);
             Vector3[] earIn = { new Vector3(-0.01f, 0.07f, sz * 0.052f), new Vector3(-0.045f, 0.16f, sz * 0.105f), new Vector3(-0.075f, 0.23f, sz * 0.13f) };
@@ -804,7 +809,18 @@ public static class ProceduralCarBuilder
             Part(PrimitiveType.Cube, "WinPillarL_" + p, body.transform, new Vector3(-0.82f, 1.46f, pz), new Vector3(0.08f, 0.66f, 0.11f), busBlue, fin);
             Part(PrimitiveType.Cube, "WinPillarR_" + p, body.transform, new Vector3(0.82f, 1.46f, pz), new Vector3(0.08f, 0.66f, 0.11f), busBlue, fin);
         }
-        Part(PrimitiveType.Cube, "RearWall", body.transform, new Vector3(0f, 1.46f, -1.94f), new Vector3(1.60f, 0.68f, 0.10f), busBlue, fin);
+        // Hátsó nyitható ajtó (sötét belső nyílással mögötte — 10% HP-nként kinyílik, kiugrik az ember, becsukódik!)
+        Part(PrimitiveType.Cube, "RearFrameL", body.transform, new Vector3(-0.68f, 1.24f, -1.97f), new Vector3(0.28f, 1.12f, 0.10f), busBlue, fin);
+        Part(PrimitiveType.Cube, "RearFrameR", body.transform, new Vector3( 0.68f, 1.24f, -1.97f), new Vector3(0.28f, 1.12f, 0.10f), busBlue, fin);
+        Part(PrimitiveType.Cube, "RearDoorwayDark", body.transform, new Vector3(0f, 1.22f, -1.90f), new Vector3(1.04f, 1.06f, 0.06f), new Color(0.03f, 0.04f, 0.06f), 2);
+        var rearDoorPivot = new GameObject("BusRearDoorPivot").transform;
+        rearDoorPivot.SetParent(body.transform, false);
+        rearDoorPivot.localPosition = new Vector3(-0.52f, 1.24f, -2.00f);
+        Part(PrimitiveType.Cube, "RearDoorPanel", rearDoorPivot, new Vector3(0.52f, 0f, 0f), new Vector3(1.04f, 1.08f, 0.09f), busBlue, fin);
+        Part(PrimitiveType.Cube, "RearDoorStripe", rearDoorPivot, new Vector3(0.52f, -0.22f, -0.048f), new Vector3(1.02f, 0.14f, 0.02f), busYellow, 0);
+        var rdGlass = Part(PrimitiveType.Cube, "RearDoorGlass", rearDoorPivot, new Vector3(0.52f, 0.22f, -0.05f), new Vector3(0.76f, 0.44f, 0.02f), steel, 0);
+        rdGlass.GetComponent<MeshRenderer>().sharedMaterial = CarModels.GetGlassMaterialPublic();
+        Part(PrimitiveType.Cube, "RearDoorHandle", rearDoorPivot, new Vector3(0.92f, -0.04f, -0.06f), new Vector3(0.06f, 0.16f, 0.04f), steel, 1);
 
         Part(PrimitiveType.Cube, "FrontBumper", body.transform, new Vector3(0f, 0.44f, 2.02f), new Vector3(1.64f, 0.22f, 0.18f), steel, 1);
         Part(PrimitiveType.Cube, "RearBumper", body.transform, new Vector3(0f, 0.44f, -2.04f), new Vector3(1.64f, 0.22f, 0.18f), steel, 1);
@@ -1274,6 +1290,479 @@ public static class ProceduralCarBuilder
         mat.SetFloat(UseMaskId, 0f);
         mat.SetFloat(OutlineId, 0f);
         mr.sharedMaterial = mat;
+    }
+
+    // 5. Rendőrautó (fekete-fehér interceptor szedán + tető fényhíd szirénával 50% HP alatt!)
+    static GameObject BuildPoliceCar(CarStyle s, out Bounds bodyBounds)
+    {
+        var model = new GameObject("Model");
+        bodyBounds = new Bounds(new Vector3(0f, 0.72f, 0f), new Vector3(1.88f, 1.48f, 4.18f));
+
+        Color copBlack = new Color(0.06f, 0.07f, 0.09f);
+        Color copWhite = new Color(0.95f, 0.96f, 0.98f);
+        Color steel = new Color(0.24f, 0.27f, 0.30f);
+        Color chrome = new Color(0.84f, 0.86f, 0.90f);
+        Color badgeGold = new Color(0.98f, 0.78f, 0.16f);
+
+        var body = new GameObject("body");
+        body.transform.SetParent(model.transform, false);
+
+        var secs = new[]
+        {
+            new ProceduralCarMesh.CarSection(-2.06f, 0.82f, 0.86f, 0.74f, 0.20f, 0.64f, 0.74f, 0.76f),
+            new ProceduralCarMesh.CarSection(-1.25f, 0.88f, 0.92f, 0.78f, 0.19f, 0.68f, 0.76f, 0.78f),
+            new ProceduralCarMesh.CarSection( 0.55f, 0.88f, 0.92f, 0.78f, 0.19f, 0.68f, 0.76f, 0.78f),
+            new ProceduralCarMesh.CarSection( 1.32f, 0.86f, 0.90f, 0.74f, 0.19f, 0.64f, 0.74f, 0.76f),
+            new ProceduralCarMesh.CarSection( 2.02f, 0.78f, 0.84f, 0.64f, 0.20f, 0.56f, 0.65f, 0.66f),
+        };
+        MeshPart(ProceduralCarMesh.BuildCarShell("PoliceHull", secs, 1.34f, -1.34f, 0.44f, 0.24f), "PoliceHull", body.transform, copBlack, 0, null, bodyBounds);
+
+        // Fehér ajtópanelek + arany rendőrjelvény + fehér tető (klasszikus járőrautó festés!)
+        foreach (float sx in new[] { -1f, 1f })
+        {
+            Part(PrimitiveType.Cube, "PoliceDoorW", body.transform, new Vector3(sx * 0.92f, 0.50f, -0.06f), new Vector3(0.03f, 0.46f, 1.62f), copWhite, 0);
+            Part(PrimitiveType.Cylinder, "PoliceBadge", body.transform, new Vector3(sx * 0.94f, 0.53f, 0.24f), new Vector3(0.18f, 0.015f, 0.18f), badgeGold, 1).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            Part(PrimitiveType.Cube, "PoliceStripe", body.transform, new Vector3(sx * 0.935f, 0.34f, -0.06f), new Vector3(0.025f, 0.055f, 1.62f), new Color(0.12f, 0.38f, 0.92f), 0);
+        }
+
+        // Felső kabin + fehér tető + üvegek
+        var roofSecs = new[]
+        {
+            new ProceduralCarMesh.CarSection(-1.05f, 0.70f, 0.72f, 0.64f, 1.26f, 1.32f, 1.38f, 1.40f),
+            new ProceduralCarMesh.CarSection( 0.45f, 0.70f, 0.72f, 0.64f, 1.26f, 1.32f, 1.38f, 1.40f),
+        };
+        MeshPart(ProceduralCarMesh.BuildCarShell("PoliceRoof", roofSecs, 99f, -99f, 0f, 0f), "PoliceRoof", body.transform, copWhite, 0, null, bodyBounds);
+
+        var wf = Part(PrimitiveType.Cube, "PoliceWindshield", body.transform, new Vector3(0f, 1.02f, 0.66f), new Vector3(1.36f, 0.64f, 0.03f), steel, 0);
+        wf.transform.localRotation = Quaternion.Euler(-34f, 0f, 0f);
+        wf.GetComponent<MeshRenderer>().sharedMaterial = CarModels.GetGlassMaterialPublic();
+        var wr = Part(PrimitiveType.Cube, "PoliceRearGlass", body.transform, new Vector3(0f, 1.02f, -1.24f), new Vector3(1.36f, 0.62f, 0.03f), steel, 0);
+        wr.transform.localRotation = Quaternion.Euler(36f, 0f, 0f);
+        wr.GetComponent<MeshRenderer>().sharedMaterial = CarModels.GetGlassMaterialPublic();
+        foreach (float sx in new[] { -0.71f, 0.71f })
+        {
+            var sg = Part(PrimitiveType.Cube, "PoliceSideGlass", body.transform, new Vector3(sx, 1.02f, -0.30f), new Vector3(0.03f, 0.48f, 1.42f), steel, 0);
+            sg.GetComponent<MeshRenderer>().sharedMaterial = CarModels.GetGlassMaterialPublic();
+            Part(PrimitiveType.Cube, "PoliceBPillar", body.transform, new Vector3(sx, 1.02f, -0.22f), new Vector3(0.06f, 0.56f, 0.09f), copBlack, 0);
+            Part(PrimitiveType.Cube, "PoliceAPillar", body.transform, new Vector3(sx, 1.02f, 0.66f), new Vector3(0.06f, 0.64f, 0.07f), copBlack, 0).transform.localRotation = Quaternion.Euler(-34f, 0f, 0f);
+            Part(PrimitiveType.Cube, "PoliceCPillar", body.transform, new Vector3(sx, 1.02f, -1.24f), new Vector3(0.07f, 0.62f, 0.12f), copBlack, 0).transform.localRotation = Quaternion.Euler(36f, 0f, 0f);
+        }
+
+        // Acél első gallytörő (pushbar), antenna & hátsó dupla kipufogó
+        var pBar = new[] { new Vector3(-0.46f, 0.24f, 2.08f), new Vector3(-0.42f, 0.72f, 2.12f), new Vector3(0.42f, 0.72f, 2.12f), new Vector3(0.46f, 0.24f, 2.08f) };
+        MeshPart(ProceduralCarMesh.BuildTubeChain("PolicePushBar", pBar, new[] { 0.035f, 0.035f, 0.035f, 0.035f }, new[] { 0.035f, 0.035f, 0.035f, 0.035f }, 8), "PolicePushBar", body.transform, steel, 1, null, bodyBounds);
+        Part(PrimitiveType.Cube, "PolicePushCross", body.transform, new Vector3(0f, 0.48f, 2.12f), new Vector3(0.88f, 0.055f, 0.055f), steel, 1);
+        Part(PrimitiveType.Cylinder, "PoliceAntenna", body.transform, new Vector3(0.50f, 1.18f, -1.78f), new Vector3(0.015f, 0.46f, 0.015f), steel, 1);
+        TexturedPart(PrimitiveType.Cube, "PoliceGrille", body.transform, new Vector3(0f, 0.48f, 2.01f), new Vector3(0.92f, 0.22f, 0.05f), ProceduralTextures.GrilleMesh(), chrome, 1);
+        AddHeadlightCluster(body.transform, "PoliceHead", 2.01f, 0.50f, 0.64f, true, true);
+        AddHeadlightCluster(body.transform, "PoliceTail", -2.05f, 0.54f, 0.64f, false, false);
+
+        // LED tető-fényhíd piros + kék villogóval + valódi Point Light (50% HP alatt folyamatosan villog!)
+        Part(PrimitiveType.Cube, "LightbarBase", body.transform, new Vector3(0f, 1.44f, -0.14f), new Vector3(1.16f, 0.07f, 0.24f), steel, 1);
+        Part(PrimitiveType.Cube, "LightbarMid", body.transform, new Vector3(0f, 1.49f, -0.14f), new Vector3(0.24f, 0.09f, 0.22f), copWhite, 0);
+        var redPod = Part(PrimitiveType.Cube, "SirenRed", body.transform, new Vector3(-0.38f, 1.49f, -0.14f), new Vector3(0.42f, 0.11f, 0.22f), new Color(0.95f, 0.10f, 0.08f), 0, true);
+        var bluePod = Part(PrimitiveType.Cube, "SirenBlue", body.transform, new Vector3( 0.38f, 1.49f, -0.14f), new Vector3(0.42f, 0.11f, 0.22f), new Color(0.10f, 0.45f, 1.0f), 0, true);
+        var rLightGo = new GameObject("SirenLightRed");
+        rLightGo.transform.SetParent(redPod.transform, false);
+        rLightGo.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+        var rl = rLightGo.AddComponent<Light>();
+        rl.type = LightType.Point; rl.color = new Color(1f, 0.12f, 0.08f); rl.range = 15f; rl.intensity = 0f;
+        var bLightGo = new GameObject("SirenLightBlue");
+        bLightGo.transform.SetParent(bluePod.transform, false);
+        bLightGo.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+        var bl = bLightGo.AddComponent<Light>();
+        bl.type = LightType.Point; bl.color = new Color(0.12f, 0.48f, 1f); bl.range = 15f; bl.intensity = 0f;
+
+        var siren = model.AddComponent<PoliceSiren>();
+        siren.beaconRed = redPod.GetComponent<Renderer>();
+        siren.beaconBlue = bluePod.GetComponent<Renderer>();
+        siren.lightRed = rl;
+        siren.lightBlue = bl;
+
+        var gSh = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
+        var hr = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        hr.name = "SirenHaloRed";
+        hr.transform.SetParent(redPod.transform, false);
+        hr.transform.localScale = new Vector3(1.5f, 3.0f, 2.2f);
+        Object.DestroyImmediate(hr.GetComponent<Collider>());
+        hr.GetComponent<MeshRenderer>().sharedMaterial = new Material(gSh) { color = new Color(1f, 0.14f, 0.10f, 0.46f) };
+        hr.SetActive(false);
+        var hb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        hb.name = "SirenHaloBlue";
+        hb.transform.SetParent(bluePod.transform, false);
+        hb.transform.localScale = new Vector3(1.5f, 3.0f, 2.2f);
+        Object.DestroyImmediate(hb.GetComponent<Collider>());
+        hb.GetComponent<MeshRenderer>().sharedMaterial = new Material(gSh) { color = new Color(0.14f, 0.56f, 1f, 0.46f) };
+        hb.SetActive(false);
+        siren.haloRed = hr;
+        siren.haloBlue = hb;
+
+        var hlAnchor = new GameObject("HeadlightAnchor").transform;
+        hlAnchor.SetParent(model.transform, false);
+        hlAnchor.localPosition = new Vector3(0f, 0.50f, 2.04f);
+
+        CreateWheelNode(model.transform, "wheel-front-left", new Vector3(-0.88f, 0.38f, 1.34f), 0.76f, chrome);
+        CreateWheelNode(model.transform, "wheel-front-right", new Vector3(0.88f, 0.38f, 1.34f), 0.76f, chrome);
+        CreateWheelNode(model.transform, "wheel-back-left", new Vector3(-0.88f, 0.38f, -1.34f), 0.76f, chrome);
+        CreateWheelNode(model.transform, "wheel-back-right", new Vector3(0.88f, 0.38f, -1.34f), 0.76f, chrome);
+        return model;
+    }
+
+    // Stilizált bikinis strandruhás utas (Lowrider) — csak vizuális elem, ütköződoboz nélkül
+    public static GameObject BuildBeachPassenger(Transform parent, Vector3 pos, Color bikiniCol, Color hairCol, int idx)
+    {
+        var root = new GameObject("LowriderPassenger_" + idx);
+        root.transform.SetParent(parent, false);
+        root.transform.localPosition = pos;
+        root.transform.localScale = Vector3.one * 0.80f;
+
+        Color skin = idx == 1 ? new Color(0.96f, 0.80f, 0.66f) : new Color(0.84f, 0.62f, 0.44f);
+        Color dark = new Color(0.06f, 0.06f, 0.08f);
+
+        // Alsó test & lábak
+        Part(PrimitiveType.Cube, "Hips", root.transform, new Vector3(0f, 0.0f, 0f), new Vector3(0.28f, 0.14f, 0.20f), bikiniCol, 0);
+        Part(PrimitiveType.Capsule, "LegL", root.transform, new Vector3(-0.09f, -0.06f, 0.18f), new Vector3(0.10f, 0.18f, 0.10f), skin, 0).transform.localRotation = Quaternion.Euler(78f, 0f, 0f);
+        Part(PrimitiveType.Capsule, "LegR", root.transform, new Vector3( 0.09f, -0.06f, 0.18f), new Vector3(0.10f, 0.18f, 0.10f), skin, 0).transform.localRotation = Quaternion.Euler(78f, 0f, 0f);
+        // Derék & bikini felsőrész
+        Part(PrimitiveType.Cube, "Midriff", root.transform, new Vector3(0f, 0.15f, 0f), new Vector3(0.24f, 0.16f, 0.16f), skin, 0);
+        Part(PrimitiveType.Cube, "TopBand", root.transform, new Vector3(0f, 0.28f, 0.01f), new Vector3(0.28f, 0.11f, 0.19f), bikiniCol, 0);
+        Part(PrimitiveType.Cube, "Shoulders", root.transform, new Vector3(0f, 0.36f, 0f), new Vector3(0.30f, 0.08f, 0.16f), skin, 0);
+        // Karok
+        Part(PrimitiveType.Capsule, "ArmL", root.transform, new Vector3(-0.19f, 0.26f, 0.06f), new Vector3(0.08f, 0.16f, 0.08f), skin, 0).transform.localRotation = Quaternion.Euler(26f, 0f, 18f);
+        Part(PrimitiveType.Capsule, "ArmR", root.transform, new Vector3( 0.19f, 0.26f, 0.06f), new Vector3(0.08f, 0.16f, 0.08f), skin, 0).transform.localRotation = Quaternion.Euler(26f, 0f, -18f);
+        // Fej, hosszú haj & napszemüveg
+        var head = new GameObject("Head").transform;
+        head.SetParent(root.transform, false);
+        head.localPosition = new Vector3(0f, 0.54f, 0.01f);
+        Part(PrimitiveType.Sphere, "Skull", head, Vector3.zero, new Vector3(0.24f, 0.26f, 0.22f), skin, 0);
+        Part(PrimitiveType.Sphere, "HairTop", head, new Vector3(0f, 0.06f, -0.02f), new Vector3(0.27f, 0.21f, 0.25f), hairCol, 0);
+        Part(PrimitiveType.Cube, "HairBack", head, new Vector3(0f, -0.10f, -0.11f), new Vector3(0.26f, 0.34f, 0.08f), hairCol, 0);
+        Part(PrimitiveType.Cube, "Shades", head, new Vector3(0f, 0.02f, 0.105f), new Vector3(0.20f, 0.06f, 0.04f), dark, 1);
+        return root;
+    }
+
+    // Lábbal hajtott járóka láb-animáció csuklópontjai
+    public static void BuildWalkerLegs(Transform driverRoot, Color suitColor)
+    {
+        Color shoeCol = new Color(0.14f, 0.16f, 0.20f);
+        var ctrl = driverRoot.gameObject.AddComponent<BabyWalkerLegs>();
+        for (int i = 0; i < 2; i++)
+        {
+            float sx = i == 0 ? -0.11f : 0.11f;
+            var piv = new GameObject(i == 0 ? "WalkerLegPivotL" : "WalkerLegPivotR").transform;
+            piv.SetParent(driverRoot, false);
+            piv.localPosition = new Vector3(sx, -0.02f, 0.04f);
+            Part(PrimitiveType.Capsule, "LegMesh", piv, new Vector3(0f, -0.15f, 0.02f), new Vector3(0.13f, 0.15f, 0.13f), suitColor, 0);
+            Part(PrimitiveType.Cube, "Shoe", piv, new Vector3(0f, -0.29f, 0.07f), new Vector3(0.13f, 0.08f, 0.20f), shoeCol, 0);
+            if (i == 0) ctrl.legL = piv; else ctrl.legR = piv;
+        }
+    }
+
+    public static GameObject BuildRobinPassenger(Transform parent, Vector3 seatLocalPos, float scale = 0.82f)
+    {
+        var root = new GameObject("RobinPassenger");
+        root.transform.SetParent(parent, false);
+        root.transform.localPosition = seatLocalPos;
+        root.transform.localScale = Vector3.one * scale;
+
+        Color red = new Color(0.84f, 0.11f, 0.10f);
+        Color green = new Color(0.12f, 0.60f, 0.22f);
+        Color yellow = new Color(0.98f, 0.82f, 0.12f);
+        Color black = new Color(0.05f, 0.05f, 0.07f);
+        Color skin = new Color(0.94f, 0.76f, 0.62f);
+        Color steel = new Color(0.76f, 0.80f, 0.86f);
+
+        // Törzs, zöld ujjak/kesztyű, sárga öv és hátraomló köpeny
+        Part(PrimitiveType.Cube, "RobinTorso", root.transform, new Vector3(0f, 0.18f, 0f), new Vector3(0.36f, 0.38f, 0.22f), red, 0);
+        Part(PrimitiveType.Cube, "RobinBelt", root.transform, new Vector3(0f, 0.02f, 0.01f), new Vector3(0.37f, 0.07f, 0.23f), yellow, 0);
+        Part(PrimitiveType.Cube, "RobinLogo", root.transform, new Vector3(0.08f, 0.26f, 0.115f), new Vector3(0.08f, 0.08f, 0.02f), yellow, 0);
+        Part(PrimitiveType.Cube, "RobinCollar", root.transform, new Vector3(0f, 0.38f, 0f), new Vector3(0.22f, 0.06f, 0.20f), green, 0);
+        var cape = Part(PrimitiveType.Cube, "RobinCape", root.transform, new Vector3(0f, 0.16f, -0.15f), new Vector3(0.42f, 0.46f, 0.04f), yellow, 2);
+        cape.transform.localRotation = Quaternion.Euler(-16f, 0f, 0f);
+
+        // Karok (jobb kézben a horogpisztollyal!)
+        var armL = Part(PrimitiveType.Capsule, "RobinArmL", root.transform, new Vector3(-0.21f, 0.24f, 0.16f), new Vector3(0.10f, 0.19f, 0.10f), green, 0);
+        armL.transform.localRotation = Quaternion.Euler(55f, 12f, 0f);
+        var armR = Part(PrimitiveType.Capsule, "RobinArmR", root.transform, new Vector3(0.21f, 0.30f, 0.18f), new Vector3(0.10f, 0.20f, 0.10f), green, 0);
+        armR.transform.localRotation = Quaternion.Euler(86f, -6f, 0f);
+
+        // Horogpisztoly a jobb kézben
+        var gun = new GameObject("GrappleGun").transform;
+        gun.SetParent(root.transform, false);
+        gun.localPosition = new Vector3(0.22f, 0.34f, 0.36f);
+        Part(PrimitiveType.Cube, "GunGrip", gun, new Vector3(0f, -0.06f, -0.02f), new Vector3(0.055f, 0.12f, 0.07f), black, 1);
+        Part(PrimitiveType.Cube, "GunBody", gun, new Vector3(0f, 0.01f, 0.06f), new Vector3(0.065f, 0.075f, 0.22f), new Color(0.22f, 0.24f, 0.28f), 1);
+        var barrel = Part(PrimitiveType.Cylinder, "GunBarrel", gun, new Vector3(0f, 0.02f, 0.20f), new Vector3(0.036f, 0.09f, 0.036f), steel, 1);
+        barrel.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        var tip = new GameObject("GrappleTip").transform;
+        tip.SetParent(gun, false);
+        tip.localPosition = new Vector3(0f, 0.02f, 0.30f);
+        Part(PrimitiveType.Cube, "HookProngL", tip, new Vector3(-0.03f, 0f, 0f), new Vector3(0.02f, 0.02f, 0.07f), yellow, 1).transform.localRotation = Quaternion.Euler(0f, 35f, 0f);
+        Part(PrimitiveType.Cube, "HookProngR", tip, new Vector3(0.03f, 0f, 0f), new Vector3(0.02f, 0.02f, 0.07f), yellow, 1).transform.localRotation = Quaternion.Euler(0f, -35f, 0f);
+
+        // Fej + fekete dominó maszk + sötét haj
+        var head = new GameObject("RobinHead").transform;
+        head.SetParent(root.transform, false);
+        head.localPosition = new Vector3(0f, 0.54f, 0.02f);
+        Part(PrimitiveType.Sphere, "Skull", head, Vector3.zero, new Vector3(0.25f, 0.27f, 0.23f), skin, 0);
+        Part(PrimitiveType.Cube, "DominoMask", head, new Vector3(0f, 0.02f, 0.105f), new Vector3(0.21f, 0.068f, 0.045f), black, 1);
+        Part(PrimitiveType.Sphere, "Hair", head, new Vector3(0f, 0.095f, -0.02f), new Vector3(0.265f, 0.16f, 0.24f), black, 0);
+        return root;
+    }
+
+    public static GameObject BuildFortniteJumper(int variantIdx)
+    {
+        Color[] outfits =
+        {
+            new Color(0.16f, 0.58f, 0.96f),
+            new Color(0.95f, 0.42f, 0.10f),
+            new Color(0.62f, 0.24f, 0.90f),
+            new Color(0.18f, 0.80f, 0.44f),
+            new Color(0.95f, 0.22f, 0.52f),
+        };
+        Color suit = outfits[Mathf.Abs(variantIdx) % outfits.Length];
+        Color gliderCol = outfits[Mathf.Abs(variantIdx + 2) % outfits.Length];
+        Color dark = new Color(0.12f, 0.13f, 0.16f);
+        Color skin = new Color(0.94f, 0.77f, 0.64f);
+
+        // Buszhoz képest kicsi, méretarányos (~0.46m magas) Fortnite ejtőernyős karakter
+        var root = new GameObject("FortniteJumper_" + variantIdx);
+        Part(PrimitiveType.Cube, "Torso", root.transform, new Vector3(0f, 0.06f, 0f), new Vector3(0.18f, 0.22f, 0.11f), suit, 0);
+        Part(PrimitiveType.Sphere, "Head", root.transform, new Vector3(0f, 0.25f, 0f), new Vector3(0.15f, 0.15f, 0.15f), skin, 0);
+        Part(PrimitiveType.Sphere, "Cap", root.transform, new Vector3(0f, 0.29f, -0.01f), new Vector3(0.16f, 0.09f, 0.16f), dark, 0);
+        Part(PrimitiveType.Capsule, "LegL", root.transform, new Vector3(-0.06f, -0.14f, 0f), new Vector3(0.07f, 0.13f, 0.07f), dark, 0).transform.localRotation = Quaternion.Euler(14f, 0f, -12f);
+        Part(PrimitiveType.Capsule, "LegR", root.transform, new Vector3(0.06f, -0.14f, 0f), new Vector3(0.07f, 0.13f, 0.07f), dark, 0).transform.localRotation = Quaternion.Euler(-14f, 0f, 12f);
+        Part(PrimitiveType.Capsule, "ArmL", root.transform, new Vector3(-0.14f, 0.14f, 0f), new Vector3(0.06f, 0.12f, 0.06f), suit, 0).transform.localRotation = Quaternion.Euler(0f, 0f, 145f);
+        Part(PrimitiveType.Capsule, "ArmR", root.transform, new Vector3(0.14f, 0.14f, 0f), new Vector3(0.06f, 0.12f, 0.06f), suit, 0).transform.localRotation = Quaternion.Euler(0f, 0f, -145f);
+
+        // Mini V-szárnyú Fortnite glider (kezdéskor rejtve, ugrás után 0.28s múlva kinyílik!)
+        var glider = new GameObject("Glider").transform;
+        glider.SetParent(root.transform, false);
+        glider.localPosition = new Vector3(0f, 0.44f, 0f);
+        Part(PrimitiveType.Cube, "GliderCenter", glider, new Vector3(0f, 0.12f, 0f), new Vector3(0.32f, 0.04f, 0.30f), gliderCol, 0);
+        Part(PrimitiveType.Cube, "GliderWingL", glider, new Vector3(-0.28f, 0.08f, -0.02f), new Vector3(0.34f, 0.035f, 0.24f), gliderCol, 0).transform.localRotation = Quaternion.Euler(0f, 12f, 16f);
+        Part(PrimitiveType.Cube, "GliderWingR", glider, new Vector3(0.28f, 0.08f, -0.02f), new Vector3(0.34f, 0.035f, 0.24f), gliderCol, 0).transform.localRotation = Quaternion.Euler(0f, -12f, -16f);
+        Part(PrimitiveType.Cylinder, "StrutL", glider, new Vector3(-0.11f, -0.06f, 0f), new Vector3(0.02f, 0.18f, 0.02f), dark, 1);
+        Part(PrimitiveType.Cylinder, "StrutR", glider, new Vector3(0.11f, -0.06f, 0f), new Vector3(0.02f, 0.18f, 0.02f), dark, 1);
+        glider.gameObject.SetActive(false);
+        return root;
+    }
+
+    // Szellemirtók Ecto-1 (1959 Cadillac Miller-Meteor): fehér hosszú karosszéria, piros farokuszonyok,
+    // króm tetőcsomagtartó műszerekkel és kék/piros fényhíddal, No-Ghost logó az ajtókon!
+    static GameObject BuildEcto1(CarStyle s, out Bounds bodyBounds)
+    {
+        var model = new GameObject("Model");
+        bodyBounds = new Bounds(new Vector3(0f, 0.86f, -0.05f), new Vector3(2.04f, 1.72f, 5.20f));
+
+        Color white = new Color(0.95f, 0.96f, 0.97f);
+        Color red = new Color(0.88f, 0.10f, 0.08f);
+        Color chrome = new Color(0.92f, 0.94f, 0.96f);
+        Color glass = new Color(0.16f, 0.24f, 0.34f);
+        Color dark = new Color(0.12f, 0.13f, 0.15f);
+        Color blue = new Color(0.10f, 0.44f, 0.98f);
+        Color yellow = new Color(0.96f, 0.82f, 0.14f);
+        Color green = new Color(0.20f, 0.82f, 0.30f);
+
+        var body = new GameObject("body");
+        body.transform.SetParent(model.transform, false);
+
+        // Hosszú Cadillac kombi/mentő karosszéria + gömbölyded orr és magas hátsó fülke
+        var hullSecs = new[]
+        {
+            new ProceduralCarMesh.CarSection(-2.52f, 0.82f, 0.92f, 0.78f, 0.22f, 0.68f, 0.84f, 0.86f),
+            new ProceduralCarMesh.CarSection(-1.60f, 0.94f, 1.00f, 0.88f, 0.20f, 0.74f, 0.92f, 0.94f),
+            new ProceduralCarMesh.CarSection( 0.80f, 0.94f, 1.00f, 0.88f, 0.20f, 0.74f, 0.90f, 0.92f),
+            new ProceduralCarMesh.CarSection( 2.15f, 0.90f, 0.96f, 0.82f, 0.22f, 0.68f, 0.82f, 0.84f),
+            new ProceduralCarMesh.CarSection( 2.52f, 0.78f, 0.86f, 0.70f, 0.26f, 0.56f, 0.68f, 0.70f),
+        };
+        MeshPart(ProceduralCarMesh.BuildCarShell("EctoHull", hullSecs, 1.48f, -1.44f, 0.46f, 0.24f), "EctoHull", body.transform, white, 0, null, bodyBounds);
+
+        // Magas fehér felső kabintető + sötétkék üvegezés körben
+        Part(PrimitiveType.Cube, "EctoCabin", body.transform, new Vector3(0f, 1.24f, -0.68f), new Vector3(1.76f, 0.68f, 3.30f), white, 0);
+        Part(PrimitiveType.Cube, "EctoRoofCap", body.transform, new Vector3(0f, 1.60f, -0.68f), new Vector3(1.70f, 0.12f, 3.22f), white, 0);
+        Part(PrimitiveType.Cube, "EctoWindshield", body.transform, new Vector3(0f, 1.26f, 0.99f), new Vector3(1.62f, 0.52f, 0.08f), glass, 1).transform.localRotation = Quaternion.Euler(-16f, 0f, 0f);
+        Part(PrimitiveType.Cube, "EctoRearGlass", body.transform, new Vector3(0f, 1.26f, -2.35f), new Vector3(1.56f, 0.48f, 0.06f), glass, 1);
+
+        // Ikonikus hatalmas 1959-es piros farokuszonyok + oldalsó piros díszcsík + króm lökhárítók
+        foreach (float sx in new[] { -1f, 1f })
+        {
+            Part(PrimitiveType.Cube, "EctoSideGlass", body.transform, new Vector3(sx * 0.89f, 1.26f, -0.68f), new Vector3(0.05f, 0.48f, 3.00f), glass, 1);
+            var fin = Part(PrimitiveType.Cube, "EctoTailFin", body.transform, new Vector3(sx * 0.92f, 1.02f, -2.02f), new Vector3(0.11f, 0.44f, 1.28f), red, 0);
+            fin.transform.localRotation = Quaternion.Euler(14f, 0f, -sx * 10f);
+            Strip(body.transform, new Vector3(sx * 0.99f, 0.68f, 2.24f), new Vector3(sx * 0.99f, 0.68f, -2.42f), 0.065f, red);
+            Part(PrimitiveType.Sphere, "EctoTailLight", body.transform, new Vector3(sx * 0.86f, 0.72f, -2.52f), new Vector3(0.18f, 0.28f, 0.14f), red, 0, true);
+            // Króm lökhárító "lövedék" kúpok elöl
+            Part(PrimitiveType.Sphere, "EctoBulletF", body.transform, new Vector3(sx * 0.60f, 0.36f, 2.66f), new Vector3(0.20f, 0.22f, 0.30f), chrome, 1);
+            // Szellemirtók No-Ghost logó az első ajtókon!
+            var logo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            logo.name = "GhostbustersLogoDoor";
+            Object.DestroyImmediate(logo.GetComponent<Collider>());
+            logo.transform.SetParent(body.transform, false);
+            logo.transform.localPosition = new Vector3(sx * 1.02f, 0.66f, 0.12f);
+            logo.transform.localRotation = Quaternion.Euler(0f, sx > 0 ? -90f : 90f, 0f);
+            logo.transform.localScale = Vector3.one * 0.56f;
+            var lMat = new Material(Shader.Find("Sprites/Default") ?? CarModels.CarShader) { mainTexture = ProceduralTextures.GhostbustersLogo() };
+            logo.GetComponent<MeshRenderer>().sharedMaterial = lMat;
+        }
+        // Hátsó No-Ghost logó
+        var backLogo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        backLogo.name = "GhostbustersLogoBack";
+        Object.DestroyImmediate(backLogo.GetComponent<Collider>());
+        backLogo.transform.SetParent(body.transform, false);
+        backLogo.transform.localPosition = new Vector3(0f, 0.70f, -2.55f);
+        backLogo.transform.localRotation = Quaternion.identity;
+        backLogo.transform.localScale = Vector3.one * 0.44f;
+        backLogo.GetComponent<MeshRenderer>().sharedMaterial = new Material(Shader.Find("Sprites/Default") ?? CarModels.CarShader) { mainTexture = ProceduralTextures.GhostbustersLogo() };
+
+        // Króm lökhárítók, hűtőrács & iker kerek fényszórók
+        Part(PrimitiveType.Cube, "EctoBumperF", body.transform, new Vector3(0f, 0.34f, 2.58f), new Vector3(1.94f, 0.24f, 0.20f), chrome, 1);
+        Part(PrimitiveType.Cube, "EctoBumperR", body.transform, new Vector3(0f, 0.36f, -2.56f), new Vector3(1.96f, 0.24f, 0.20f), chrome, 1);
+        TexturedPart(PrimitiveType.Cube, "EctoGrille", body.transform, new Vector3(0f, 0.56f, 2.52f), new Vector3(1.38f, 0.22f, 0.08f), ProceduralTextures.GrilleMesh(), chrome, 1);
+        AddHeadlightCluster(body.transform, "EctoHead", 2.52f, 0.62f, 0.72f, true, true);
+
+        // Oldalsó króm létra bal oldalon
+        Strip(body.transform, new Vector3(-0.98f, 0.46f, -1.62f), new Vector3(-0.98f, 1.72f, -1.62f), 0.03f, chrome);
+        Strip(body.transform, new Vector3(-0.98f, 0.46f, -1.28f), new Vector3(-0.98f, 1.72f, -1.28f), 0.03f, chrome);
+        for (int r = 0; r < 5; r++)
+            Strip(body.transform, new Vector3(-0.98f, 0.60f + r * 0.26f, -1.62f), new Vector3(-0.98f, 0.60f + r * 0.26f, -1.28f), 0.025f, chrome);
+
+        // Tetőcsomagtartó: kék/piros fényhíd, proton tartályok, sárga kábel, radar parabola, zöld műszerhenger!
+        Part(PrimitiveType.Cube, "EctoRackBase", body.transform, new Vector3(0f, 1.70f, -0.78f), new Vector3(1.48f, 0.08f, 2.48f), chrome, 1);
+        Part(PrimitiveType.Cube, "EctoLightBarF", body.transform, new Vector3(0f, 1.80f, 0.55f), new Vector3(1.44f, 0.16f, 0.24f), blue, 0, true);
+        Part(PrimitiveType.Sphere, "EctoSirenF", body.transform, new Vector3(0f, 1.80f, 0.55f), new Vector3(0.28f, 0.20f, 0.26f), Color.white, 0, true);
+        Part(PrimitiveType.Cube, "EctoLightBarR", body.transform, new Vector3(0f, 1.80f, -1.96f), new Vector3(1.26f, 0.16f, 0.20f), red, 0, true);
+        Part(PrimitiveType.Cylinder, "EctoTankL", body.transform, new Vector3(-0.42f, 1.88f, -0.58f), new Vector3(0.32f, 0.72f, 0.32f), dark, 1).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        Part(PrimitiveType.Cylinder, "EctoTankR", body.transform, new Vector3( 0.42f, 1.88f, -0.58f), new Vector3(0.30f, 0.68f, 0.30f), chrome, 1).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        Part(PrimitiveType.Cylinder, "EctoGreenCan", body.transform, new Vector3(0.02f, 1.86f, -1.26f), new Vector3(0.26f, 0.44f, 0.26f), green, 1).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        Part(PrimitiveType.Cylinder, "EctoHose", body.transform, new Vector3(-0.56f, 1.84f, -1.25f), new Vector3(0.14f, 0.56f, 0.14f), yellow, 0).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        Part(PrimitiveType.Cylinder, "EctoDish", body.transform, new Vector3(0.26f, 2.02f, -0.02f), new Vector3(0.46f, 0.05f, 0.46f), white, 1).transform.localRotation = Quaternion.Euler(65f, -20f, 0f);
+
+        CreateWheelNode(model.transform, "wheel-front-left",  new Vector3(-0.92f, 0.38f,  1.48f), 0.76f, chrome);
+        CreateWheelNode(model.transform, "wheel-front-right", new Vector3( 0.92f, 0.38f,  1.48f), 0.76f, chrome);
+        CreateWheelNode(model.transform, "wheel-back-left",   new Vector3(-0.92f, 0.38f, -1.44f), 0.76f, chrome);
+        CreateWheelNode(model.transform, "wheel-back-right",  new Vector3( 0.92f, 0.38f, -1.44f), 0.76f, chrome);
+        return model;
+    }
+
+    // Rick & Morty: Rick űrhajója — összetákolt fém csészealj, kukákból készült hátsó hajtóművek,
+    // átlátszó üvegkupola, nyitható jobb oldali ajtóval (RickDoorPivot) Morty szökéséhez!
+    static GameObject BuildRickShip(CarStyle s, out Bounds bodyBounds)
+    {
+        var model = new GameObject("Model");
+        bodyBounds = new Bounds(new Vector3(0f, 0.85f, 0f), new Vector3(3.10f, 1.70f, 3.60f));
+
+        Color hullGrey = new Color(0.56f, 0.58f, 0.60f);
+        Color patchOlive = new Color(0.46f, 0.48f, 0.38f);
+        Color scrapDark = new Color(0.32f, 0.34f, 0.36f);
+        Color tape = new Color(0.76f, 0.77f, 0.78f);
+        Color trashCan = new Color(0.64f, 0.66f, 0.70f);
+        Color cyanGlow = new Color(0.28f, 0.94f, 1.0f);
+        Color seatBrown = new Color(0.34f, 0.24f, 0.16f);
+
+        var body = new GameObject("body");
+        body.transform.SetParent(model.transform, false);
+
+        // Széles, lapos csészealj alap + fémszegély + összetákolt ragasztószalag & foltok
+        Part(PrimitiveType.Cylinder, "RickSaucerBase", body.transform, new Vector3(0f, 0.50f, 0f), new Vector3(2.90f, 0.26f, 3.30f), hullGrey, 1);
+        Part(PrimitiveType.Sphere, "RickSaucerBelly", body.transform, new Vector3(0f, 0.34f, 0f), new Vector3(2.65f, 0.42f, 3.00f), scrapDark, 1);
+        Part(PrimitiveType.Cube, "RickPatchL", body.transform, new Vector3(-1.02f, 0.68f, 0.35f), new Vector3(0.52f, 0.14f, 0.74f), patchOlive, 2);
+        Part(PrimitiveType.Cube, "RickPatchF", body.transform, new Vector3( 0.22f, 0.72f, 1.15f), new Vector3(0.84f, 0.12f, 0.44f), patchOlive, 2);
+        Part(PrimitiveType.Cube, "RickDuctTape1", body.transform, new Vector3(-0.66f, 0.76f, 0.98f), new Vector3(0.18f, 0.04f, 0.62f), tape, 2).transform.localRotation = Quaternion.Euler(0f, 24f, 0f);
+        Part(PrimitiveType.Cube, "RickDuctTape2", body.transform, new Vector3( 0.72f, 0.76f, -0.78f), new Vector3(0.18f, 0.04f, 0.56f), tape, 2).transform.localRotation = Quaternion.Euler(0f, -32f, 0f);
+
+        // Műszerfal és belső ülések (bal: sofőr, jobb: Morty)
+        Part(PrimitiveType.Cube, "RickConsole", body.transform, new Vector3(0f, 0.82f, 0.72f), new Vector3(1.56f, 0.24f, 0.36f), scrapDark, 1);
+        foreach (float sx in new[] { -0.44f, 0.44f })
+        {
+            Part(PrimitiveType.Cube, "RickSeat", body.transform, new Vector3(sx, 0.66f, -0.05f), new Vector3(0.56f, 0.16f, 0.58f), seatBrown, 2);
+            Part(PrimitiveType.Cube, "RickSeatBack", body.transform, new Vector3(sx, 0.94f, -0.32f), new Vector3(0.54f, 0.48f, 0.12f), seatBrown, 2);
+        }
+
+        // Két ikonikus szemeteskuka-sugárhajtómű hátul két oldalt, világító cián fúvókával!
+        foreach (float sx in new[] { -1.16f, 1.16f })
+        {
+            Part(PrimitiveType.Cylinder, "RickTrashThruster", body.transform, new Vector3(sx, 0.76f, -1.12f), new Vector3(0.76f, 0.64f, 0.76f), trashCan, 1).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Part(PrimitiveType.Cylinder, "RickThrusterRib", body.transform, new Vector3(sx, 0.76f, -0.96f), new Vector3(0.82f, 0.06f, 0.82f), scrapDark, 1).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Part(PrimitiveType.Cylinder, "RickThrusterRib2", body.transform, new Vector3(sx, 0.76f, -1.28f), new Vector3(0.82f, 0.06f, 0.82f), scrapDark, 1).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Part(PrimitiveType.Cylinder, "RickPlasmaGlow", body.transform, new Vector3(sx, 0.76f, -1.78f), new Vector3(0.56f, 0.06f, 0.56f), cyanGlow, 0, true).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+
+            // Első fényszórók konzolon kétoldalt
+            Part(PrimitiveType.Cube, "RickLampBracket", body.transform, new Vector3(sx * 0.68f, 0.66f, 1.48f), new Vector3(0.14f, 0.14f, 0.34f), scrapDark, 1);
+            Part(PrimitiveType.Sphere, "RickHeadlight", body.transform, new Vector3(sx * 0.68f, 0.68f, 1.66f), new Vector3(0.36f, 0.32f, 0.22f), new Color(1f, 0.96f, 0.72f), 0, true);
+        }
+
+        // Átlátszó üvegkupola tetőív (hogy a sofőr és Morty jól látszódjon belül!)
+        var canopy = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        canopy.name = "RickBubbleCanopy";
+        Object.DestroyImmediate(canopy.GetComponent<Collider>());
+        canopy.transform.SetParent(body.transform, false);
+        canopy.transform.localPosition = new Vector3(0f, 0.96f, -0.02f);
+        canopy.transform.localScale = new Vector3(2.05f, 1.42f, 2.25f);
+        var gSh = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
+        canopy.GetComponent<MeshRenderer>().sharedMaterial = new Material(gSh) { color = new Color(0.58f, 0.88f, 0.98f, 0.24f) };
+
+        // Jobb oldali nyitható ajtó (Morty menekülésekor kinyílik, majd becsukódik!)
+        var doorPivot = new GameObject("RickDoorPivot").transform;
+        doorPivot.SetParent(body.transform, false);
+        doorPivot.localPosition = new Vector3(0.98f, 0.84f, 0.56f);
+        Part(PrimitiveType.Cube, "RickRightDoorPanel", doorPivot, new Vector3(0.05f, 0.0f, -0.52f), new Vector3(0.10f, 0.54f, 1.04f), hullGrey, 1);
+        Part(PrimitiveType.Cube, "RickDoorGlass", doorPivot, new Vector3(0.06f, 0.28f, -0.52f), new Vector3(0.06f, 0.30f, 0.90f), new Color(0.58f, 0.88f, 0.98f), 1);
+
+        // Alsó lebegő támasztógörgők (jól arányosak, a csészealj alján)
+        CreateWheelNode(model.transform, "wheel-front-left",  new Vector3(-1.02f, 0.34f,  1.05f), 0.68f, scrapDark);
+        CreateWheelNode(model.transform, "wheel-front-right", new Vector3( 1.02f, 0.34f,  1.05f), 0.68f, scrapDark);
+        CreateWheelNode(model.transform, "wheel-back-left",   new Vector3(-1.02f, 0.34f, -1.05f), 0.68f, scrapDark);
+        CreateWheelNode(model.transform, "wheel-back-right",  new Vector3( 1.02f, 0.34f, -1.05f), 0.68f, scrapDark);
+        return model;
+    }
+
+    // Morty Smith az anyósülésen (sárga póló, kék farmer, barna göndör haj, portálpisztoly a kezében!)
+    public static GameObject BuildMortyPassenger(Transform parent, Vector3 localPos, float scale)
+    {
+        Color shirtYellow = new Color(0.98f, 0.90f, 0.20f);
+        Color jeansBlue = new Color(0.18f, 0.38f, 0.72f);
+        Color skin = new Color(0.95f, 0.80f, 0.66f);
+        Color hairBrown = new Color(0.42f, 0.24f, 0.12f);
+        Color white = Color.white;
+        Color black = new Color(0.06f, 0.06f, 0.08f);
+        Color portalGreen = new Color(0.32f, 1.0f, 0.22f);
+
+        var root = new GameObject("MortyPassenger");
+        root.transform.SetParent(parent, false);
+        root.transform.localPosition = localPos;
+        root.transform.localScale = Vector3.one * scale;
+
+        Part(PrimitiveType.Cube, "MortyTorso", root.transform, new Vector3(0f, 0.18f, 0f), new Vector3(0.34f, 0.38f, 0.20f), shirtYellow, 2);
+        Part(PrimitiveType.Capsule, "MortyLegL", root.transform, new Vector3(-0.09f, 0.02f, 0.18f), new Vector3(0.13f, 0.20f, 0.13f), jeansBlue, 2).transform.localRotation = Quaternion.Euler(84f, 0f, 0f);
+        Part(PrimitiveType.Capsule, "MortyLegR", root.transform, new Vector3( 0.09f, 0.02f, 0.18f), new Vector3(0.13f, 0.20f, 0.13f), jeansBlue, 2).transform.localRotation = Quaternion.Euler(84f, 0f, 0f);
+        Part(PrimitiveType.Capsule, "MortyArmL", root.transform, new Vector3(-0.22f, 0.22f, 0.12f), new Vector3(0.10f, 0.18f, 0.10f), shirtYellow, 2).transform.localRotation = Quaternion.Euler(50f, 0f, 0f);
+        Part(PrimitiveType.Capsule, "MortyArmR", root.transform, new Vector3( 0.22f, 0.26f, 0.18f), new Vector3(0.10f, 0.18f, 0.10f), shirtYellow, 2).transform.localRotation = Quaternion.Euler(86f, 22f, 0f);
+
+        // Rick portálpisztolya a jobb kezében (világító zöld csúccsal!)
+        var gun = new GameObject("PortalGun").transform;
+        gun.SetParent(root.transform, false);
+        gun.localPosition = new Vector3(0.28f, 0.30f, 0.34f);
+        gun.localRotation = Quaternion.Euler(0f, 38f, 0f);
+        Part(PrimitiveType.Cube, "PGunBody", gun, Vector3.zero, new Vector3(0.08f, 0.10f, 0.22f), white, 0);
+        Part(PrimitiveType.Cylinder, "PGunBulb", gun, new Vector3(0f, 0.08f, 0.02f), new Vector3(0.07f, 0.06f, 0.07f), portalGreen, 0, true);
+        var tip = new GameObject("PortalGunTip").transform;
+        tip.SetParent(gun, false);
+        tip.localPosition = new Vector3(0f, 0.01f, 0.14f);
+        Part(PrimitiveType.Sphere, "PGunGlow", tip, Vector3.zero, Vector3.one * 0.06f, portalGreen, 0, true);
+
+        // Kerek fej, nagy fehér szemek, barna göndör haj
+        var head = new GameObject("MortyHead").transform;
+        head.SetParent(root.transform, false);
+        head.localPosition = new Vector3(0f, 0.50f, 0.02f);
+        Part(PrimitiveType.Sphere, "MortySkull", head, Vector3.zero, new Vector3(0.30f, 0.32f, 0.28f), skin, 0);
+        Part(PrimitiveType.Sphere, "MortyHair", head, new Vector3(0f, 0.09f, -0.02f), new Vector3(0.34f, 0.20f, 0.30f), hairBrown, 2);
+        foreach (float sx in new[] { -0.065f, 0.065f })
+        {
+            Part(PrimitiveType.Sphere, "MortyEyeW", head, new Vector3(sx, 0.02f, 0.13f), new Vector3(0.085f, 0.085f, 0.04f), white, 0);
+            Part(PrimitiveType.Sphere, "MortyPupil", head, new Vector3(sx, 0.02f, 0.15f), new Vector3(0.026f, 0.026f, 0.02f), black, 0);
+        }
+        return root;
     }
 
     static GameObject Part(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Color color, int finish, bool emissive = false)

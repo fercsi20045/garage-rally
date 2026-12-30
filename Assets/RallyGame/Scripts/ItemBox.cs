@@ -152,12 +152,26 @@ public class ItemBox : MonoBehaviour
         var pu = rc.GetComponent<CarPowerups>() ?? rc.gameObject.AddComponent<CarPowerups>();
         if (pu.heldItem == PowerupType.None)
         {
-            int roll = Random.Range(0, 3);
-            pu.GrantItem(roll == 0 ? PowerupType.MagicMushroom : (roll == 1 ? PowerupType.SmokeJoint : PowerupType.TurboBoost));
-        }
-        else
-        {
-            rc.Car.GrantSuperBoost(0.75f);
+            PowerupType pick = PowerupType.None;
+            // Űrlény csészealj: csak az utolsó 2 versenyzőnek, nem az utolsó körben, 5% eséllyel!
+            if (GameSession.Mode != GameMode.TimeTrial && rc.CurrentLap < GameSession.Laps)
+            {
+                int totalCars = FindObjectsByType<RaceCar>(FindObjectsSortMode.None).Length;
+                if (totalCars >= 3 && rc.position >= totalCars - 1 && Random.value < 0.05f)
+                    pick = PowerupType.AlienUFO;
+            }
+            if (pick == PowerupType.None)
+            {
+                int roll = Random.Range(0, 8);
+                pick = roll == 0 ? PowerupType.MagicMushroom
+                     : (roll == 1 ? PowerupType.SmokeJoint
+                     : (roll == 2 ? PowerupType.TurboBoost
+                     : (roll == 3 ? PowerupType.PenisRocket
+                     : (roll == 4 ? PowerupType.TrafficCone
+                     : (roll == 5 ? PowerupType.Shield
+                     : (roll == 6 ? PowerupType.OilBarrel : PowerupType.HomingMissile))))));
+            }
+            pu.GrantItem(pick);
         }
 
         if (rc.isPlayer)

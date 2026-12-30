@@ -103,15 +103,44 @@ public class CarController : MonoBehaviour
     float bananaTimer;
     float damageCooldown;
     float superBoostTimer;
+    float frontFlipTimer;
+    float oilSlipTimer;
+    float invertSteerTimer;
+    float crackedWindshieldTimer;
     bool isLowrider;
+    CarPowerups cachedPowerups;
+
+    public bool BoostVisualActive => Boosting || superBoostTimer > 0f;
+    public bool OilSlipActive => oilSlipTimer > 0f;
+    public bool InvertSteerActive => invertSteerTimer > 0f;
+    public bool CrackedWindshieldActive => crackedWindshieldTimer > 0f;
+    public float InvertSteerTimer => invertSteerTimer;
+    public float OilSlipTimer => oilSlipTimer;
+    public float CrackedWindshieldTimer => crackedWindshieldTimer;
+
+    public void ApplyOilSlip(float dur = 10f) { if (!ShieldProtected) oilSlipTimer = Mathf.Max(oilSlipTimer, dur); }
+    public void ApplyInvertSteer(float dur = 10f) { if (!ShieldProtected) invertSteerTimer = Mathf.Max(invertSteerTimer, dur); }
+    public void ApplyCrackedWindshield(float dur = 10f) { if (!ShieldProtected) crackedWindshieldTimer = Mathf.Max(crackedWindshieldTimer, dur); }
+
+    public bool ShieldProtected
+    {
+        get
+        {
+            if (cachedPowerups == null) cachedPowerups = GetComponent<CarPowerups>();
+            return cachedPowerups != null && cachedPowerups.ShieldActive;
+        }
+    }
 
     static readonly float[] GearTopKmh = { 0f, 44f, 82f, 118f, 152f, 184f, 225f };
+
+    const float MaxWheelBumpOffset = -0.26f;
 
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
         rb.centerOfMass = new Vector3(0f, 0.34f, 0f);
         rb.maxAngularVelocity = 12f;
+        for (int i = 0; i < 4; i++) wheelOffset[i] = -0.40f;
     }
 
     public void ApplyStyleSpec(CarStyle s)
@@ -131,24 +160,57 @@ public class CarController : MonoBehaviour
         superBoostTimer = 0f;
     }
 
-    public void GrantSuperBoost(float dur = 3.0f)
+    // Kézi / borulás utáni visszahelyezés: életerő változatlan marad, nincs sebezhetetlenségi idő!
+    public void PrepareManualRespawn()
     {
-        Nitro = 1f;
+        damageCooldown = 0f;
+        shuntTimer = 0f;
+        bananaTimer = 0f;
+        superBoostTimer = 0f;
+    }
+
+    public bool SpeedyActive => superBoostTimer > 0f;
+
+    public void GrantSuperBoost(float dur = 5.0f)
+    {
+        // Speedy Gonzales: teljesen független a driftből gyűjthető Nitro csíktól (nem tölti fel 100%-ra)!
         superBoostTimer = Mathf.Max(superBoostTimer, dur);
-        if (rb != null) rb.AddForce(transform.forward * 8.5f, ForceMode.VelocityChange);
+        if (rb != null) rb.AddForce(transform.forward * 6.5f, ForceMode.VelocityChange);
+    }
+
+    public void TakeDamageDirect(float amount, Vector3 hitPoint)
+    {
+        if (amount <= 0f || Health <= 0f || ShieldProtected) return;
+        Health = Mathf.Max(0f, Health - amount);
+        OnCarImpact?.Invoke(hitPoint, Mathf.Clamp01(amount / 25f));
     }
 
     public void TakeDamage(float amount, Vector3 hitPoint)
     {
-        if (amount <= 0f || Health <= 0f || damageCooldown > 0f) return;
+        if (amount <= 0f || Health <= 0f || damageCooldown > 0f || ShieldProtected) return;
         damageCooldown = 0.32f;
         Health = Mathf.Max(0f, Health - amount);
         OnCarImpact?.Invoke(hitPoint, Mathf.Clamp01(amount / 25f));
     }
 
+    public void TriggerConeFrontFlip()
+    {
+        if (rb == null || rb.isKinematic || ShieldProtected) return;
+        frontFlipTimer = 1.65f;
+        TakeDamageDirect(40f, transform.position);
+        Vector3 v = rb.linearVelocity;
+        v.x *= 0.60f;
+        v.z *= 0.60f;
+        v.y = 20.5f; // Pontosan 1 teljes 360°-os előre szaltó a levegőben, kerékre érkezve!
+        rb.linearVelocity = v;
+        // T = 2 * 20.5 / 22.81 ≈ 1.80s -> ω = 2π / 1.80 ≈ 3.55 rad/s előre (transform.right)
+        rb.angularVelocity = transform.right * 3.55f;
+        OnCarImpact?.Invoke(transform.position, 0.8f);
+    }
+
     public void HitBananaSlip()
     {
-        if (rb == null || rb.isKinematic) return;
+        if (rb == null || rb.isKinematic || ShieldProtected) return;
         bananaTimer = 0.85f;
         shuntTimer = Mathf.Max(shuntTimer, 0.85f);
         Vector3 v = rb.linearVelocity;
@@ -183,8 +245,13 @@ public class CarController : MonoBehaviour
         if (bananaTimer > 0f) bananaTimer = Mathf.Max(0f, bananaTimer - dt);
         if (damageCooldown > 0f) damageCooldown = Mathf.Max(0f, damageCooldown - dt);
         if (superBoostTimer > 0f) superBoostTimer = Mathf.Max(0f, superBoostTimer - dt);
+        if (frontFlipTimer > 0f) frontFlipTimer = Mathf.Max(0f, frontFlipTimer - dt);
+        if (oilSlipTimer > 0f) oilSlipTimer = Mathf.Max(0f, oilSlipTimer - dt);
+        if (invertSteerTimer > 0f) invertSteerTimer = Mathf.Max(0f, invertSteerTimer - dt);
+        if (crackedWindshieldTimer > 0f) crackedWindshieldTimer = Mathf.Max(0f, crackedWindshieldTimer - dt);
 
         CarInput inp = controlsEnabled ? input : new CarInput();
+        if (invertSteerTimer > 0f) inp.steer = -inp.steer;
         if (chassisPivot == null) chassisPivot = transform.Find("ChassisPivot");
 
         bool pureArcade = style != null && style.handlingMode == (int)HandlingMode.PureArcade;
@@ -215,8 +282,28 @@ public class CarController : MonoBehaviour
             {
                 float compression = rayLen - hit.distance;
                 float vUp = Vector3.Dot(rb.GetPointVelocity(origin), transform.up);
-                float force = Mathf.Clamp(compression * (spring * suspK) - vUp * (damper * Mathf.Sqrt(suspK)), 0f, 11500f);
+                float dampMul = vUp < 0f ? 1.65f : 1.0f;
+                float rawForce = compression * (spring * suspK) - vUp * (damper * Mathf.Sqrt(suspK) * dampMul);
+                float bumpStart = suspensionLength * 0.56f;
+                if (compression > bumpStart)
+                {
+                    float over = (compression - bumpStart) / Mathf.Max(0.05f, suspensionLength - bumpStart);
+                    rawForce += over * over * 24000f * suspK;
+                }
+                float force = Mathf.Clamp(rawForce, 0f, 52000f);
                 rb.AddForceAtPosition(transform.up * force, origin);
+
+                // Landolási ütközőbak (prediktív): ne nyomódjon a karosszéria a kerekekbe nagy esésnél!
+                float minClearDist = wheelRadius + 0.28f;
+                float predictedDist = hit.distance + Mathf.Min(0f, vUp) * dt;
+                if (predictedDist < minClearDist)
+                {
+                    float pen = minClearDist - hit.distance;
+                    if (vUp < -1.0f)
+                        rb.AddForceAtPosition(hit.normal * (-vUp * rb.mass * 0.22f), origin, ForceMode.Impulse);
+                    if (pen > 0f)
+                        rb.AddForceAtPosition(transform.up * (pen * 56000f), origin);
+                }
 
                 grounded++;
                 normalSum += hit.normal;
@@ -236,7 +323,7 @@ public class CarController : MonoBehaviour
                     surf = InWater ? "Víz / Tómeder" : "Fű";
                     if (!InWater) off++;
                 }
-                wheelOffset[i] = -(hit.distance - wheelRadius);
+                wheelOffset[i] = Mathf.Clamp(-(hit.distance - wheelRadius), -suspensionLength, MaxWheelBumpOffset);
             }
             else
             {
@@ -261,11 +348,10 @@ public class CarController : MonoBehaviour
             rb.AddForce(-new Vector3(v.x, v.y * 0.6f, v.z) * drag, ForceMode.Acceleration);
         }
 
-        // A Nitro teljesen üresről indul, csak a rajt után kezd töltődni!
+        // A Nitro teljesen üresről indul, csak a rajt után kezd töltődni! A Speedy Gonzales független tőle!
         bool freeBoost = superBoostTimer > 0f;
-        Boosting = controlsEnabled && ((inp.boost && Nitro > 0.02f && inp.throttle > 0.1f) || freeBoost);
+        Boosting = controlsEnabled && inp.boost && Nitro > 0.02f && inp.throttle > 0.1f;
         if (!controlsEnabled) Nitro = 0f;
-        else if (freeBoost) Nitro = Mathf.Max(Nitro, 0.55f);
         else if (Boosting) Nitro = Mathf.Max(0f, Nitro - nitroDrainRate * dt);
         else Nitro = Mathf.Min(1f, Nitro + 0.032f * dt);
 
@@ -276,7 +362,7 @@ public class CarController : MonoBehaviour
         {
             float frac = grounded / 4f;
             float grip = (gripSum / grounded) * gripMul * rainGrip;
-            SurfaceMaxKmh = (maxKmhSum / grounded) * topMul + (Boosting ? 24f : 0f);
+            SurfaceMaxKmh = (maxKmhSum / grounded) * topMul + ((Boosting || freeBoost) ? 26f : 0f);
             float vmax = SurfaceMaxKmh / 3.6f;
 
             // Nagy tempónál leszorítóerő + előre tartó ugrás-kiegyenlítés bukkanókon
@@ -318,6 +404,7 @@ public class CarController : MonoBehaviour
                         acc += acceleration * accelMul * tcFactor * (0.15f + 0.85f * inp.throttle) * (1f - s * s * s) * surfTraction;
                     }
                     if (Boosting) acc += nitroAccelBonus;
+                    if (freeBoost) acc += nitroAccelBonus * 0.90f;
                 }
             }
             if (inp.brake > 0.01f)
@@ -335,7 +422,7 @@ public class CarController : MonoBehaviour
             float tcStabilize = tc == 2 ? 1.18f : (tc == 1 ? 1.0f : 0.86f);
             bool drifting = !inp.handbrake && Mathf.Abs(inp.steer) > 0.48f && inp.throttle > 0.35f && vf > driftMinSpeed;
             float baseLat = inp.handbrake ? handbrakeGrip * (1f + bias * 0.4f) : (drifting ? driftGrip * rwdBiasOversteer : lateralGrip);
-            float g = baseLat * grip * tcStabilize;
+            float g = baseLat * grip * tcStabilize * (oilSlipTimer > 0f ? 0.28f : 1f);
             float shuntGripMul = shuntTimer > 0f ? Mathf.Lerp(0.16f, 1f, 1f - Mathf.Clamp01(shuntTimer / 0.50f)) : 1f;
             float kill = Mathf.Clamp01(g * shuntGripMul * dt) * frac;
             rb.AddForce(-right * vr * kill, ForceMode.VelocityChange);
@@ -376,8 +463,8 @@ public class CarController : MonoBehaviour
             SlipAmount = 0f;
             Drifting = false;
             DriftAngleDeg = 0f;
-            // Elhagyva az ugratót ne dobjon függőlegesen az égbe — tartsa az előre irányuló lendületet!
-            if (wasGrounded)
+            // Elhagyva az ugratót ne dobjon függőlegesen az égbe — de a bója 5m-es szaltóját engedjük!
+            if (wasGrounded && frontFlipTimer <= 0f)
             {
                 float maxLaunchVy = Mathf.Clamp(Mathf.Abs(ForwardSpeed) * 0.21f, 4.2f, 9.8f);
                 if (v.y > maxLaunchVy)
@@ -387,8 +474,11 @@ public class CarController : MonoBehaviour
                 }
             }
             rb.AddForce(Vector3.down * extraGravity, ForceMode.Acceleration);
-            rb.AddTorque(Vector3.Cross(transform.up, Vector3.up) * airUpright, ForceMode.Acceleration);
-            rb.angularVelocity = Vector3.Lerp(av, new Vector3(0f, av.y, 0f), 3.6f * dt);
+            if (frontFlipTimer <= 0f)
+            {
+                rb.AddTorque(Vector3.Cross(transform.up, Vector3.up) * airUpright, ForceMode.Acceleration);
+                rb.angularVelocity = Vector3.Lerp(av, new Vector3(0f, av.y, 0f), 3.6f * dt);
+            }
             pitchTarget = -2.2f;
         }
         wasGrounded = Grounded;
@@ -478,7 +568,9 @@ public class CarController : MonoBehaviour
             var vis = wheelVisuals[i];
             if (!vis) continue;
             Vector3 lp = wheelPoints[i].localPosition;
-            float y = Mathf.Lerp(vis.localPosition.y, lp.y + wheelOffset[i], 22f * Time.deltaTime);
+            float targetY = lp.y + Mathf.Clamp(wheelOffset[i], -suspensionLength, MaxWheelBumpOffset);
+            float y = Mathf.Lerp(vis.localPosition.y, targetY, Mathf.Clamp01(28f * Time.deltaTime));
+            y = Mathf.Clamp(y, lp.y - suspensionLength, lp.y + MaxWheelBumpOffset);
             vis.localPosition = new Vector3(lp.x, y, lp.z);
             float steer = i < 2 ? visualSteer : 0f;
             vis.localRotation = Quaternion.Euler(0f, steer, 0f) * Quaternion.Euler(wheelSpin[i], 0f, 0f);

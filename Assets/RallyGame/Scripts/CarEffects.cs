@@ -98,6 +98,70 @@ public class CarEffects : MonoBehaviour
         for (int i = 0; i < activeDebris.Count; i++)
             if (activeDebris[i] != null) Destroy(activeDebris[i]);
         activeDebris.Clear();
+        var cp = transform.Find("ChassisPivot");
+        if (cp != null) cp.localScale = Vector3.one;
+    }
+
+    // 3 másodperces újraösszeállási animáció: a szétszóródott roncsok visszarepülnek és összeáll az autó!
+    public void BeginReassemble(float duration = 3.0f)
+    {
+        StartCoroutine(ReassembleRoutine(duration));
+    }
+
+    public void FinishReassemble()
+    {
+        StopAllCoroutines();
+        RestoreIntactVisuals();
+    }
+
+    System.Collections.IEnumerator ReassembleRoutine(float dur)
+    {
+        var startPos = new List<Vector3>();
+        var startRot = new List<Quaternion>();
+        var startScale = new List<Vector3>();
+        var debrisList = new List<Transform>();
+        for (int i = 0; i < activeDebris.Count; i++)
+        {
+            var d = activeDebris[i];
+            if (d == null) continue;
+            var drb = d.GetComponent<Rigidbody>();
+            if (drb != null) drb.isKinematic = true;
+            var dcol = d.GetComponent<Collider>();
+            if (dcol != null) dcol.enabled = false;
+            debrisList.Add(d.transform);
+            startPos.Add(d.transform.position);
+            startRot.Add(d.transform.rotation);
+            startScale.Add(d.transform.localScale);
+        }
+
+        Transform cp = transform.Find("ChassisPivot");
+        float t = 0f;
+        while (t < dur)
+        {
+            t += Time.deltaTime;
+            float u = Mathf.Clamp01(t / dur);
+            float e = u * u * (3f - 2f * u);
+            Vector3 goal = transform.position + Vector3.up * 0.65f;
+            for (int i = 0; i < debrisList.Count; i++)
+            {
+                if (debrisList[i] == null) continue;
+                debrisList[i].position = Vector3.Lerp(startPos[i], goal, e);
+                debrisList[i].rotation = Quaternion.Slerp(startRot[i], transform.rotation, e);
+                debrisList[i].localScale = Vector3.Lerp(startScale[i], Vector3.one * 0.1f, e);
+            }
+            if (cp != null)
+            {
+                float s = Mathf.SmoothStep(0.05f, 1.0f, Mathf.Clamp01((u - 0.15f) / 0.85f));
+                cp.localScale = Vector3.one * s;
+            }
+            if (u > 0.30f)
+            {
+                for (int i = 0; i < hiddenRenderers.Count; i++)
+                    if (hiddenRenderers[i] != null) hiddenRenderers[i].enabled = true;
+            }
+            yield return null;
+        }
+        RestoreIntactVisuals();
     }
 
     public void SpawnShatterExplosion(Vector3 pos)
@@ -348,7 +412,7 @@ public class CarEffects : MonoBehaviour
                 if (c) c.enabled = rainy || car.SpeedKmh > 10f;
         }
 
-        bool boosting = car.Boosting;
+        bool boosting = car.BoostVisualActive;
         TogglePs(nitroPsL, boosting);
         TogglePs(nitroPsR, boosting);
 

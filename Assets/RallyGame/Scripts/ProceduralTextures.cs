@@ -786,4 +786,506 @@ public static class ProceduralTextures
             return Color.clear;
         });
     }
+
+    // Lowrider gravírozás a második feltöltött kép alapján: mély candy borostyán-arany + arany lángmintás/csipke gravírozás!
+    public static Texture2D ChicanoEngraving()
+    {
+        return GetOrCreate("chicano_engraving_candy_gold_512", 512, 512, false, (x, y) =>
+        {
+            float u = x / 512f;
+            float v = y / 512f;
+            Color candyGold = new Color(0.95f, 0.64f, 0.05f);
+            Color brightGold = new Color(1.00f, 0.86f, 0.24f);
+            Color deepAmber = new Color(0.62f, 0.28f, 0.02f);
+            Color burgundy = new Color(0.42f, 0.12f, 0.03f);
+            Color chromeGold = new Color(1.00f, 0.95f, 0.56f);
+
+            float cu = Mathf.Abs(u - 0.5f);
+            float tileV = (v * 2f) % 1f;
+            // Ívelt láng / lowrider pinstripe panelek
+            float wave = Mathf.Sin(v * Mathf.PI * 6f) * 0.035f;
+            float flameRibbon = Mathf.Abs(Mathf.Sin((u * 10f + Mathf.Sin(v * Mathf.PI * 8f) * 0.35f) * Mathf.PI));
+            float scroll = Mathf.Abs(Mathf.Sin((v * 14f + Mathf.Cos(u * Mathf.PI * 10f) * 0.30f) * Mathf.PI));
+            float filigree = Mathf.SmoothStep(0.22f, 0.03f, Mathf.Min(flameRibbon, scroll));
+
+            // Fényes arany-sárga metál átmenet a karosszéria ívei mentén
+            float highlight = Mathf.Clamp01(0.5f + 0.5f * Mathf.Cos((u - 0.5f + wave) * Mathf.PI * 4f));
+            Color col = Color.Lerp(deepAmber, Color.Lerp(candyGold, brightGold, highlight), 0.72f);
+
+            // Gravírozott csipke / inda árnyékolás és bronz-bordó kontúr
+            col = Color.Lerp(col, burgundy, filigree * 0.42f);
+            if (filigree > 0.70f) col = Color.Lerp(col, chromeGold, 0.55f);
+
+            // Szabályos dupla pinstripe panelkeret
+            bool border = Mathf.Abs(cu - 0.40f) < 0.008f || Mathf.Abs(cu - 0.42f) < 0.005f
+                       || Mathf.Abs(cu - 0.11f) < 0.008f || Mathf.Abs(tileV - 0.08f) < 0.008f || Mathf.Abs(tileV - 0.92f) < 0.008f;
+            if (border) col = Color.Lerp(burgundy, brightGold, 0.35f);
+            if (Mathf.Abs(cu - 0.39f) < 0.004f || Mathf.Abs(cu - 0.10f) < 0.004f) col = chromeGold;
+            return col;
+        });
+    }
+
+    // Arany dollár ($) felni-embléma (Lowrider kerekek közepére)
+    public static Texture2D DollarRimIcon()
+    {
+        return GetOrCreate("dollar_rim_128", 128, 128, false, (x, y) =>
+        {
+            float px = (x / 127f) * 2f - 1f;
+            float py = (y / 127f) * 2f - 1f;
+            float r = Mathf.Sqrt(px * px + py * py);
+            if (r > 0.96f) return Color.clear;
+            if (r > 0.82f) return new Color(0.98f, 0.80f, 0.18f, 1f);
+            // '$' jel SDF: két ív + függőleges vonal
+            float bar = SdfBox(new Vector2(px, py), new Vector2(0f, 0f), new Vector2(0.065f, 0.62f));
+            float topC = Mathf.Abs(SdfCircle(new Vector2(px, py), new Vector2(0f, 0.20f), 0.22f)) - 0.065f;
+            if (px > 0.04f && py > 0.20f && py < 0.34f) topC = 99f;
+            float botC = Mathf.Abs(SdfCircle(new Vector2(px, py), new Vector2(0f, -0.20f), 0.22f)) - 0.065f;
+            if (px < -0.04f && py < -0.20f && py > -0.34f) botC = 99f;
+            float sShape = Mathf.Min(bar, Mathf.Min(topC, botC));
+            if (sShape < 0.01f) return new Color(1.00f, 0.86f, 0.24f, 1f);
+            if (sShape < 0.07f) return new Color(0.28f, 0.18f, 0.02f, 1f);
+            return new Color(0.07f, 0.07f, 0.09f, 1f);
+        });
+    }
+
+    // Speedy Gonzales ikon: kis átlátszó simítózáras zacskó fehér porral
+    public static Texture2D SpeedyBagIcon()
+    {
+        return GetOrCreate("speedy_bag_128", 128, 128, false, (x, y) =>
+        {
+            float px = (x / 127f) * 2f - 1f;
+            float py = (y / 127f) * 2f - 1f;
+            float bagOut = SdfBox(new Vector2(px, py), new Vector2(0f, -0.04f), new Vector2(0.58f, 0.72f)) - 0.06f;
+            if (bagOut > 0.05f) return Color.clear;
+            if (bagOut > 0f) return new Color(0.18f, 0.28f, 0.38f, 0.90f);
+
+            // Felső simítózár csík (piros + kék dupla zár)
+            if (py > 0.42f && py < 0.48f) return new Color(0.92f, 0.18f, 0.22f, 0.95f);
+            if (py > 0.34f && py < 0.39f) return new Color(0.22f, 0.62f, 0.98f, 0.90f);
+
+            // Fehér por a zacskó alsó ~58%-ában finom hullámos felszínnel és szemcsézéssel
+            float dune = -0.02f + Mathf.Sin(px * 4.5f) * 0.08f + Mathf.Cos(px * 9.0f) * 0.03f;
+            float grain = (Hash(x, y, 711) - 0.5f) * 0.08f;
+            if (py < dune && Mathf.Abs(px) < 0.54f && py > -0.72f)
+            {
+                float shade = Mathf.Clamp01(0.88f + grain + (py - dune) * 0.22f);
+                return new Color(shade, shade, Mathf.Clamp01(shade + 0.03f), 0.98f);
+            }
+
+            // Átlátszó fólia csillogás átlós csík
+            float glare = Mathf.Abs((px + py * 0.65f) + 0.24f);
+            if (glare < 0.075f) return new Color(0.92f, 0.98f, 1.0f, 0.52f);
+            return new Color(0.68f, 0.86f, 0.96f, 0.34f);
+        });
+    }
+
+    // Pénisz alakú rakéta ikon (3 töltetes egyenesen repülő lövedék)
+    public static Texture2D PenisRocketIcon()
+    {
+        return GetOrCreate("penis_rocket_128", 128, 128, false, (x, y) =>
+        {
+            float px = (x / 127f) * 2f - 1f;
+            float py = (y / 127f) * 2f - 1f;
+            float ballL = SdfCircle(new Vector2(px, py), new Vector2(-0.22f, -0.30f), 0.22f);
+            float ballR = SdfCircle(new Vector2(px, py), new Vector2( 0.22f, -0.30f), 0.22f);
+            float shaft = SdfSeg(new Vector2(px, py), new Vector2(0f, -0.26f), new Vector2(0f, 0.42f), 0.20f);
+            float tip = SdfCircle(new Vector2(px, py), new Vector2(0f, 0.44f), 0.22f);
+            float flame = SdfCircle(new Vector2(px, py), new Vector2(0f, -0.64f), 0.20f);
+            float full = Mathf.Min(Mathf.Min(ballL, ballR), Mathf.Min(shaft, tip));
+            if (full < 0f)
+            {
+                if (Mathf.Abs(py - 0.32f) < 0.028f) return new Color(0.72f, 0.24f, 0.40f, 1f);
+                if (py > 0.32f) return new Color(0.96f, 0.46f, 0.62f, 1f);
+                return new Color(0.99f, 0.72f, 0.74f, 1f);
+            }
+            if (full < 0.055f) return new Color(0.18f, 0.06f, 0.12f, 1f);
+            if (flame < 0f && py < -0.45f) return py < -0.68f ? new Color(1f, 0.92f, 0.25f, 1f) : new Color(1f, 0.42f, 0.08f, 1f);
+            return Color.clear;
+        });
+    }
+
+    // Zöld dollár bankjegy textúra (Lowrider folyamatos pénzszóráshoz)
+    public static Texture2D DollarBillIcon()
+    {
+        return GetOrCreate("dollar_bill_128x64", 128, 64, false, (x, y) =>
+        {
+            float u = x / 127f, v = y / 63f;
+            bool border = u < 0.07f || u > 0.93f || v < 0.11f || v > 0.89f;
+            if (border) return new Color(0.10f, 0.34f, 0.14f, 1f);
+            bool inner = u < 0.12f || u > 0.88f || v < 0.18f || v > 0.82f;
+            if (inner) return new Color(0.84f, 0.94f, 0.78f, 1f);
+            float d = Vector2.Distance(new Vector2(u * 2f - 1f, v * 2f - 1f), Vector2.zero);
+            if (d < 0.46f) return d < 0.24f ? new Color(0.12f, 0.38f, 0.16f, 1f) : new Color(0.76f, 0.90f, 0.70f, 1f);
+            return new Color(0.32f, 0.68f, 0.34f, 1f);
+        });
+    }
+
+    // Mosolygós közlekedési bója ikon
+    public static Texture2D TrafficConeIcon()
+    {
+        return GetOrCreate("traffic_cone_128", 128, 128, false, (x, y) =>
+        {
+            float px = (x / 127f) * 2f - 1f;
+            float py = (y / 127f) * 2f - 1f;
+            float baseBox = SdfBox(new Vector2(px, py), new Vector2(0f, -0.68f), new Vector2(0.72f, 0.14f));
+            float coneHalfW = Mathf.Lerp(0.56f, 0.12f, Mathf.Clamp01((py + 0.56f) / 1.24f));
+            bool inCone = py >= -0.56f && py <= 0.68f && Mathf.Abs(px) <= coneHalfW;
+            if (baseBox < 0f) return new Color(0.82f, 0.28f, 0.04f, 1f);
+            if (!inCone) return Color.clear;
+            // Szemek és mosolygó száj
+            float eL = SdfCircle(new Vector2(px, py), new Vector2(-0.14f, 0.08f), 0.075f);
+            float eR = SdfCircle(new Vector2(px, py), new Vector2( 0.14f, 0.08f), 0.075f);
+            if (eL < 0f || eR < 0f) return Color.black;
+            float smileDist = Mathf.Abs(Vector2.Distance(new Vector2(px, py), new Vector2(0f, -0.04f)) - 0.18f);
+            if (py < -0.08f && smileDist < 0.04f && Mathf.Abs(px) < 0.19f) return Color.black;
+            // Fehér fényvisszaverő csíkok
+            if ((py > 0.26f && py < 0.44f) || (py > -0.44f && py < -0.30f)) return Color.white;
+            return new Color(0.98f, 0.42f, 0.06f, 1f);
+        });
+    }
+
+    // Szivárvány pajzs ikon (10 mp védelem)
+    public static Texture2D ShieldIcon()
+    {
+        return GetOrCreate("rainbow_shield_128", 128, 128, false, (x, y) =>
+        {
+            float px = (x / 127f) * 2f - 1f;
+            float py = (y / 127f) * 2f - 1f;
+            float topW = 0.68f;
+            float w = py > 0f ? topW : Mathf.Lerp(topW, 0.02f, Mathf.Pow(Mathf.Clamp01(-py / 0.85f), 1.4f));
+            bool inside = py <= 0.72f && py >= -0.85f && Mathf.Abs(px) <= w;
+            if (!inside) return Color.clear;
+            bool rim = Mathf.Abs(px) > w - 0.11f || py > 0.60f;
+            if (rim) return Color.white;
+            float h = Mathf.Repeat((px * 0.5f + py * 0.3f) + 1f, 1f);
+            return Color.HSVToRGB(h, 0.90f, 1.0f);
+        });
+    }
+
+    // Olajos hordó ikon
+    public static Texture2D OilBarrelIcon()
+    {
+        return GetOrCreate("oil_barrel_128", 128, 128, false, (x, y) =>
+        {
+            float px = (x / 127f) * 2f - 1f;
+            float py = (y / 127f) * 2f - 1f;
+            float drum = SdfBox(new Vector2(px, py), new Vector2(0f, 0f), new Vector2(0.46f, 0.68f)) - 0.05f;
+            if (drum > 0f) return Color.clear;
+            if (Mathf.Abs(py) < 0.22f) return new Color(0.98f, 0.80f, 0.10f, 1f);
+            if (Mathf.Abs(Mathf.Abs(py) - 0.28f) < 0.045f || Mathf.Abs(Mathf.Abs(py) - 0.62f) < 0.045f) return new Color(0.32f, 0.34f, 0.38f, 1f);
+            return new Color(0.08f, 0.09f, 0.11f, 1f);
+        });
+    }
+
+    // Követő rakéta ikon (a feltöltött 3. kép alapján: piros rakéta, dühös rajzfilmszem/vigyor, barna kupola, sárga szárny, kék talp!)
+    public static Texture2D HomingMissileIcon()
+    {
+        return GetOrCreate("homing_missile_128", 128, 128, false, (x, y) =>
+        {
+            float px = (x / 127f) * 2f - 1f;
+            float py = (y / 127f) * 2f - 1f;
+            // Barna kupola elöl
+            float cap = SdfCircle(new Vector2(px, py), new Vector2(0f, 0.56f), 0.26f);
+            if (cap < 0f && py > 0.52f) return new Color(0.58f, 0.26f, 0.14f, 1f);
+            // Sárga szárnyak két oldalt
+            if (py < -0.10f && py > -0.60f && Mathf.Abs(px) > 0.30f && Mathf.Abs(px) < 0.68f - (py + 0.60f) * 0.35f)
+                return Mathf.Abs(px) > 0.42f ? new Color(0.96f, 0.72f, 0.08f, 1f) : new Color(0.84f, 0.10f, 0.08f, 1f);
+            // Sötétkék talp + sárga csík
+            if (py < -0.42f && py > -0.82f && Mathf.Abs(px) < 0.44f)
+                return (py < -0.58f && py > -0.68f && ((x / 12) % 2 == 0)) ? new Color(0.98f, 0.84f, 0.12f, 1f) : new Color(0.16f, 0.22f, 0.36f, 1f);
+            // Piros test + dühös szem + vigyor
+            if (py >= -0.42f && py <= 0.52f && Mathf.Abs(px) < 0.36f - Mathf.Max(0f, py - 0.18f) * 0.38f)
+            {
+                if (SdfCircle(new Vector2(px, py), new Vector2(0.10f, 0.14f), 0.11f) < 0f) return Color.white;
+                if (SdfCircle(new Vector2(px, py), new Vector2(0.08f, 0.13f), 0.055f) < 0f) return new Color(0.08f, 0.10f, 0.18f, 1f);
+                if (py > -0.18f && py < 0.10f && px < -0.06f && px > -0.26f) return Color.white;
+                return new Color(0.86f, 0.10f, 0.08f, 1f);
+            }
+            return Color.clear;
+        });
+    }
+
+    // Törött szélvédő repedésháló (Tata Öreg-tó nyugdíjas elütésekor)
+    public static Texture2D CrackedWindshieldIcon()
+    {
+        return GetOrCreate("cracked_windshield_512", 512, 512, false, (x, y) =>
+        {
+            float px = (x / 511f) * 2f - 1f;
+            float py = (y / 511f) * 2f - 1f;
+            Vector2 c = new Vector2(0.08f, 0.06f);
+            Vector2 d = new Vector2(px, py) - c;
+            float r = d.magnitude;
+            float ang = Mathf.Atan2(d.y, d.x);
+            // Sugárirányú repedések
+            float spokes = Mathf.Abs(Mathf.Sin(ang * 7f + Mathf.Sin(r * 14f) * 0.25f));
+            bool radial = spokes < 0.055f / Mathf.Max(0.18f, r) && r > 0.02f;
+            // Koncentrikus pókháló-gyűrűk
+            float ring = Mathf.Abs((r * 6.5f) % 1f - 0.5f);
+            bool conc = r < 0.92f && r > 0.08f && ring < 0.038f && (Mathf.Sin(ang * 7f) > -0.6f);
+            if (r < 0.06f || radial || conc)
+                return new Color(0.92f, 0.96f, 1.0f, r < 0.06f ? 0.92f : 0.78f);
+            return Color.clear;
+        });
+    }
+
+    // Behajtani tilos tábla (rossz irány jelzéshez)
+    public static Texture2D WrongWaySignIcon()
+    {
+        return GetOrCreate("wrong_way_sign_128", 128, 128, false, (x, y) =>
+        {
+            float px = (x / 127f) * 2f - 1f;
+            float py = (y / 127f) * 2f - 1f;
+            float r = Mathf.Sqrt(px * px + py * py);
+            if (r > 0.96f) return Color.clear;
+            if (r > 0.88f) return Color.white;
+            if (Mathf.Abs(px) < 0.62f && Mathf.Abs(py) < 0.16f) return Color.white;
+            return new Color(0.88f, 0.10f, 0.10f, 1f);
+        });
+    }
+
+    // Űrlény csészealj (UFO) ikon tárgyhoz
+    public static Texture2D AlienUfoIcon()
+    {
+        return GetOrCreate("alien_ufo_128", 128, 128, false, (x, y) =>
+        {
+            float px = (x / 127f) * 2f - 1f;
+            float py = (y / 127f) * 2f - 1f;
+            // Felszívó zöld fénysugár alul
+            if (py < 0.10f && py > -0.92f)
+            {
+                float halfW = Mathf.Lerp(0.18f, 0.56f, (-py + 0.10f) / 1.02f);
+                if (Mathf.Abs(px) < halfW)
+                {
+                    float a = (1f - Mathf.Abs(px) / halfW) * 0.72f * (0.4f + 0.6f * (1f + py));
+                    return new Color(0.24f, 1.0f, 0.48f, Mathf.Clamp01(a));
+                }
+            }
+            // Fényes üvegkupola felül
+            float dome = Mathf.Sqrt(px * px * 2.4f + (py - 0.25f) * (py - 0.25f) * 3.8f);
+            if (py >= 0.20f && dome < 0.62f)
+                return new Color(0.32f, 0.96f, 0.78f, 0.94f);
+            // Fémes csészealj test + villogó neon lámpák
+            float disc = Mathf.Sqrt(px * px * 1.1f + (py - 0.16f) * (py - 0.16f) * 14f);
+            if (disc < 0.92f)
+            {
+                if (Mathf.Abs(py - 0.16f) < 0.06f && Mathf.Abs(Mathf.Sin(px * 12f)) > 0.72f)
+                    return new Color(0.35f, 1.0f, 0.35f, 1f);
+                float shade = 0.62f + 0.28f * (1f - disc);
+                return new Color(shade * 0.85f, shade * 0.92f, shade, 1f);
+            }
+            return Color.clear;
+        });
+    }
+
+    // Szellemirtók Ecto-1 logó (fehér kör, piros tilos-jel, barátságos szellem)
+    public static Texture2D GhostbustersLogo()
+    {
+        return GetOrCreate("ghostbusters_logo_128", 128, 128, false, (x, y) =>
+        {
+            float px = (x / 127f) * 2f - 1f;
+            float py = (y / 127f) * 2f - 1f;
+            float r = Mathf.Sqrt(px * px + py * py);
+            if (r > 0.95f) return Color.clear;
+            Color col = Color.white;
+            // Barátságos szellem sziluett
+            float body = SdfCircle(new Vector2(px, py), new Vector2(0f, 0.12f), 0.36f);
+            bool ghost = body < 0f || (py > -0.45f && py < 0.12f && Mathf.Abs(px) < 0.36f + (0.12f - py) * 0.28f);
+            if (ghost)
+            {
+                float eyeL = SdfCircle(new Vector2(px, py), new Vector2(-0.12f, 0.20f), 0.06f);
+                float eyeR = SdfCircle(new Vector2(px, py), new Vector2( 0.12f, 0.20f), 0.06f);
+                float mouth = SdfCircle(new Vector2(px, py), new Vector2(0f, 0.02f), 0.08f);
+                if (eyeL < 0f || eyeR < 0f || mouth < 0f) col = new Color(0.10f, 0.10f, 0.12f, 1f);
+                else col = new Color(0.94f, 0.95f, 0.98f, 1f);
+            }
+            // Piros kör + átlós áthúzás (No-Ghost)
+            bool ring = r > 0.68f && r < 0.90f;
+            bool slash = Mathf.Abs(px + py) < 0.16f && r < 0.86f && !(py > 0.28f && px > -0.05f && px < 0.15f);
+            if (ring || slash) col = new Color(0.92f, 0.08f, 0.08f, 1f);
+            return col;
+        });
+    }
+
+    // Rick & Morty örvénylő zöld portál textúra
+    public static Texture2D GreenPortalTex()
+    {
+        return GetOrCreate("rick_portal_256", 256, 256, false, (x, y) =>
+        {
+            float px = (x / 255f) * 2f - 1f;
+            float py = (y / 255f) * 2f - 1f;
+            float r = Mathf.Sqrt(px * px + py * py);
+            if (r > 0.96f) return Color.clear;
+            float ang = Mathf.Atan2(py, px);
+            float swirl = Mathf.Sin(ang * 5f + r * 14f) * 0.5f + 0.5f;
+            float rings = Mathf.Sin(r * 22f - ang * 2f) * 0.5f + 0.5f;
+            float v = Mathf.Clamp01(swirl * 0.6f + rings * 0.4f);
+            Color deep = new Color(0.05f, 0.45f, 0.08f, 1f);
+            Color neon = new Color(0.46f, 1.0f, 0.18f, 1f);
+            Color core = new Color(0.90f, 1.0f, 0.64f, 1f);
+            Color c = Color.Lerp(deep, neon, v);
+            if (r < 0.35f) c = Color.Lerp(core, c, r / 0.35f);
+            c.a = Mathf.Clamp01((0.96f - r) * 8f);
+            return c;
+        });
+    }
+
+    // Sikító Nap arca (Screaming Sun Earth — a feltöltött képek alapján!)
+    public static Texture2D ScreamingSunFaceTex()
+    {
+        return GetOrCreate("screaming_sun_face_256", 256, 256, false, (x, y) =>
+        {
+            float px = (x / 255f) * 2f - 1f;
+            float py = (y / 255f) * 2f - 1f;
+            float r = Mathf.Sqrt(px * px + py * py);
+            if (r > 0.98f) return Color.clear;
+            Color sun = Color.Lerp(new Color(1.0f, 0.96f, 0.62f, 1f), new Color(1.0f, 0.68f, 0.18f, 1f), Mathf.Clamp01(r * r));
+            // Összevont szemöldök + véreres tágra nyílt szemek
+            foreach (float sx in new[] { -0.34f, 0.34f })
+            {
+                float eye = SdfCircle(new Vector2(px, py), new Vector2(sx, 0.24f), 0.145f);
+                if (eye < 0f)
+                {
+                    float pup = SdfCircle(new Vector2(px, py), new Vector2(sx * 0.92f, 0.21f), 0.045f);
+                    return pup < 0f ? new Color(0.12f, 0.08f, 0.08f, 1f) : new Color(0.98f, 0.96f, 0.94f, 1f);
+                }
+                if (eye < 0.025f) return new Color(0.68f, 0.30f, 0.16f, 1f);
+            }
+            // Óriási sikító száj: rózsaszín nyelv, fogsor és sötét üreg
+            float mx = px / 0.42f;
+            float my = (py + 0.28f) / 0.36f;
+            float mouth = mx * mx + my * my;
+            if (mouth < 1.0f)
+            {
+                if (mouth > 0.84f) return new Color(0.95f, 0.62f, 0.56f, 1f);
+                // Felső fogsor
+                if (my > 0.58f && Mathf.Abs(mx) < 0.62f)
+                    return ((Mathf.Abs((mx + 1f) * 5f) % 1f) > 0.14f) ? Color.white : new Color(0.45f, 0.08f, 0.12f, 1f);
+                // Alsó nyelv + alsó fogak
+                float tongue = mx * mx * 1.4f + (my + 0.45f) * (my + 0.45f) * 2.2f;
+                if (tongue < 0.55f) return new Color(0.94f, 0.38f, 0.44f, 1f);
+                if (my < -0.58f && Mathf.Abs(mx) < 0.50f)
+                    return ((Mathf.Abs((mx + 1f) * 4.5f) % 1f) > 0.16f) ? Color.white : new Color(0.45f, 0.08f, 0.12f, 1f);
+                return new Color(0.48f, 0.06f, 0.12f, 1f);
+            }
+            // Finom ránc / napfolt árnyalatok
+            if (Mathf.Abs(py - 0.50f) < 0.04f && Mathf.Abs(px) < 0.36f)
+                return Color.Lerp(sun, new Color(0.88f, 0.48f, 0.14f, 1f), 0.38f);
+            return sun;
+        });
+    }
+
+    // Gazorpazorp lebegő kőfej arca (a feltöltött kép alapján: tágra nyílt szem, nyitott száj fogakkal)
+    public static Texture2D GazorpHeadFaceTex()
+    {
+        return GetOrCreate("gazorp_head_face_256", 256, 256, false, (x, y) =>
+        {
+            float px = (x / 255f) * 2f - 1f;
+            float py = (y / 255f) * 2f - 1f;
+            Color stone = new Color(0.74f, 0.68f, 0.58f, 1f);
+            Color darkStone = new Color(0.46f, 0.40f, 0.34f, 1f);
+            float n = Mathf.Sin(px * 18f) * Mathf.Cos(py * 15f) * 0.05f;
+            Color col = Color.Lerp(darkStone, stone, 0.65f + n);
+            foreach (float sx in new[] { -0.34f, 0.34f })
+            {
+                float eye = SdfCircle(new Vector2(px, py), new Vector2(sx, 0.22f), 0.16f);
+                if (eye < 0f)
+                {
+                    float pup = SdfCircle(new Vector2(px, py), new Vector2(sx, 0.22f), 0.06f);
+                    return pup < 0f ? new Color(0.08f, 0.08f, 0.08f, 1f) : Color.white;
+                }
+                if (eye < 0.05f) col = darkStone;
+            }
+            if (Mathf.Abs(px) < 0.14f && py > -0.10f && py < 0.22f) col = Color.Lerp(darkStone, stone, 0.4f);
+            // Nyitott grimázoló száj éles fogakkal
+            if (Mathf.Abs(px) < 0.44f && py > -0.58f && py < -0.18f)
+            {
+                if (py > -0.28f && Mathf.Abs((px + 1f) * 5f % 1f - 0.5f) < 0.22f) return new Color(0.92f, 0.90f, 0.84f, 1f);
+                if (py < -0.48f && Mathf.Abs((px + 1f) * 5f % 1f - 0.5f) < 0.22f) return new Color(0.92f, 0.90f, 0.84f, 1f);
+                return new Color(0.18f, 0.10f, 0.10f, 1f);
+            }
+            return col;
+        });
+    }
+
+    // Citadella vörös-arany zászló embléma (a feltöltött kép alapján)
+    public static Texture2D CitadelBannerTex()
+    {
+        return GetOrCreate("citadel_banner_128", 128, 256, false, (x, y) =>
+        {
+            float px = (x / 127f) * 2f - 1f;
+            float py = (y / 255f) * 2f - 1f;
+            Color crimson = new Color(0.72f, 0.12f, 0.12f, 1f);
+            Color gold = new Color(0.92f, 0.82f, 0.44f, 1f);
+            if (Mathf.Abs(px) > 0.84f || py > 0.92f || py < -0.92f) return gold;
+            float r = Mathf.Sqrt(px * px + (py - 0.08f) * (py - 0.08f));
+            if (r < 0.58f && r > 0.48f) return gold;
+            if (r < 0.48f && Mathf.Abs(px) < 0.42f && Mathf.Abs(py - 0.08f) < 0.42f)
+            {
+                if (Mathf.Abs(px) < 0.10f || Mathf.Abs(py - 0.08f) < 0.10f) return new Color(0.16f, 0.08f, 0.08f, 1f);
+                return gold;
+            }
+            return crimson;
+        });
+    }
+
+    // Froopyland csíkos pasztell hegy textúra (froopy_1.jpg alapján)
+    public static Texture2D FroopyMountainTex()
+    {
+        return GetOrCreate("froopy_mtn_256", 256, 256, true, (x, y) =>
+        {
+            float v = y / 255f;
+            float u = x / 255f;
+            float band = Mathf.Sin((v * 9.0f + u * 2.0f) * Mathf.PI);
+            Color mint = new Color(0.24f, 0.80f, 0.56f, 1f);
+            Color teal = new Color(0.18f, 0.62f, 0.64f, 1f);
+            Color bright = new Color(0.42f, 0.92f, 0.72f, 1f);
+            if (band > 0.35f) return bright;
+            return band > -0.35f ? mint : teal;
+        });
+    }
+
+    // Citadella futurisztikus türkiz-arany felhőkarcoló ablak textúra (citadel_1..4.jpg alapján)
+    public static Texture2D CitadelTowerTex()
+    {
+        return GetOrCreate("citadel_tower_256", 256, 256, true, (x, y) =>
+        {
+            bool ribX = (x % 64) < 6;
+            bool ribY = (y % 48) < 5;
+            bool neon = (x >= 28 && x <= 34);
+            if (neon) return new Color(0.18f, 0.96f, 1.0f, 1f);
+            if (ribX || ribY) return new Color(0.76f, 0.70f, 0.44f, 1f);
+            float shade = 0.72f + 0.20f * Mathf.Sin(y * 0.08f);
+            return new Color(0.14f * shade, 0.42f * shade, 0.48f * shade, 1f);
+        });
+    }
+
+    // Gazorpazorp rétegzett narancssárga sivatagi homok-textúra (gazorp_1.jpg alapján)
+    public static Texture2D GazorpSandTex()
+    {
+        return GetOrCreate("gazorp_sand_256", 256, 256, true, (x, y) =>
+        {
+            float u = x / 255f;
+            float v = y / 255f;
+            float wave = Mathf.Sin(u * Mathf.PI * 10f + Mathf.Sin(v * Mathf.PI * 6f) * 1.4f) * 0.5f + 0.5f;
+            Color light = new Color(0.98f, 0.64f, 0.22f, 1f);
+            Color deep = new Color(0.84f, 0.40f, 0.14f, 1f);
+            return Color.Lerp(deep, light, wave * 0.75f + 0.15f);
+        });
+    }
+
+    // Rick & Morty út-textúra éles szélső és szaggatott felező vonallal minden dimenzióra!
+    public static Texture2D RmRoadTex(string key, Color baseCol, Color lineCol)
+    {
+        return GetOrCreate("rm_road_" + key, 256, 256, true, (x, y) =>
+        {
+            float u = x / 255f;
+            float v = y / 255f;
+            float grain = (Hash(x, y, 71) - 0.5f) * 0.08f;
+            Color col = new Color(Mathf.Clamp01(baseCol.r + grain), Mathf.Clamp01(baseCol.g + grain), Mathf.Clamp01(baseCol.b + grain), 1f);
+            bool edge = (u < 0.065f || u > 0.935f);
+            bool centerDash = Mathf.Abs(u - 0.5f) < 0.022f && (v % 0.5f) < 0.28f;
+            if (edge || centerDash) return lineCol;
+            return col;
+        });
+    }
 }

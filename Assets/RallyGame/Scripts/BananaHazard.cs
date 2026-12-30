@@ -93,7 +93,7 @@ public class BananaHazard : MonoBehaviour
     {
         if (!landed || other == null) return;
         var car = other.GetComponentInParent<CarController>();
-        if (car == null) return;
+        if (car == null || car.ShieldProtected) return;
         car.HitBananaSlip();
         Destroy(gameObject);
     }

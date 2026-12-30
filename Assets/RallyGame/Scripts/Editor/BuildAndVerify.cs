@@ -366,7 +366,13 @@ public static class BuildAndVerify
 
     public static void BuildStandalone()
     {
+        if (!File.Exists("Assets/Scenes/Track_11.unity"))
+            RallySetup.BuildTrack11OnlyAndSave();
         PlayerSettings.runInBackground = true;
+        PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+        PlayerSettings.defaultIsFullScreen = true;
+        PlayerSettings.allowFullscreenSwitch = true;
+        PlayerSettings.resizableWindow = true;
         if (Directory.Exists("Build"))
             Directory.Delete("Build", true);
         Directory.CreateDirectory("Build");

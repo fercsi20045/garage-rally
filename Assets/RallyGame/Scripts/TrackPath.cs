@@ -13,6 +13,16 @@ public class TrackPath : MonoBehaviour
     public bool[] tunnelMask;
     public bool[] lakeMask;
     public bool isSkyTrack;
+    public int[] portalJumpIndices;
+
+    public bool IsPortalJumpAfter(int idx)
+    {
+        if (portalJumpIndices == null) return false;
+        int w = Wrap(idx);
+        for (int i = 0; i < portalJumpIndices.Length; i++)
+            if (portalJumpIndices[i] == w) return true;
+        return false;
+    }
 
     [System.NonSerialized] public Vector3[] tangents;
     [System.NonSerialized] public float[] curvature;

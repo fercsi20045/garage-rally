@@ -19,6 +19,7 @@ public class GrandstandSpectators : MonoBehaviour
         path = FindAnyObjectByType<TrackPath>();
         if (path != null)
         {
+            if (path.isSkyTrack) { enabled = false; return; }
             path.Prepare();
             baseTrackIdx = path.FindNearest(transform.position, -1);
         }
@@ -27,7 +28,7 @@ public class GrandstandSpectators : MonoBehaviour
 
     void Update()
     {
-        if (path == null || baseTrackIdx < 0) return;
+        if (path == null || baseTrackIdx < 0 || path.isSkyTrack) return;
 
         for (int i = activeBananas.Count - 1; i >= 0; i--)
             if (activeBananas[i] == null) activeBananas.RemoveAt(i);

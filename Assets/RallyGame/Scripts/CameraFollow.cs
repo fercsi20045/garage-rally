@@ -18,7 +18,10 @@ public class CameraFollow : MonoBehaviour
     Transform driverHead;
     ParticleSystem rainPs;
     bool isTallBus;
-    float mushroomFlipBlend;
+    bool wasLookingBack;
+    float smoothObstDist = -1f;
+    float smoothCamY = float.NaN;
+    Quaternion baseRot = Quaternion.identity;
 
     public static readonly string[] ModeNames = { "Követő", "Emelt követő", "Pilótafülke", "Felülnézet" };
 
@@ -79,12 +82,25 @@ public class CameraFollow : MonoBehaviour
         rainPs.Play();
     }
 
+    public void SnapBehindNow()
+    {
+        if (!target) return;
+        Vector3 fwd = target.forward; fwd.y = 0f;
+        if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+        fwd.Normalize();
+        smoothVelDir = fwd;
+        smoothObstDist = -1f;
+        smoothCamY = float.NaN;
+        SnapNow();
+    }
+
     void SnapNow()
     {
         if (mode == 3)
         {
             transform.position = target.position + new Vector3(0f, 40f, -18f);
-            transform.rotation = Quaternion.LookRotation(target.position - transform.position);
+            baseRot = Quaternion.LookRotation(target.position - transform.position, Vector3.up);
+            transform.rotation = baseRot;
         }
         else
         {
@@ -94,21 +110,20 @@ public class CameraFollow : MonoBehaviour
             float d = isTallBus ? 10.4f : 6.4f;
             float h = isTallBus ? 5.9f : 2.5f;
             transform.position = target.position - fwd * d + Vector3.up * h;
-            transform.rotation = Quaternion.LookRotation(target.position + fwd * 5f + Vector3.up * (isTallBus ? 1.6f : 1.1f) - transform.position);
+            baseRot = Quaternion.LookRotation(target.position + fwd * 5f + Vector3.up * (isTallBus ? 1.6f : 1.1f) - transform.position, Vector3.up);
+            transform.rotation = baseRot;
         }
     }
 
     void LateUpdate()
     {
         if (!target) return;
-        if (RallyInput.CameraPressedFor(playerIndex, totalHumans))
-        {
-            mode = (mode + 1) % 4;
-            PlayerPrefs.SetInt(ModeKey, mode);
-        }
+        bool lookBack = RallyInput.LookBackHeldFor(playerIndex, totalHumans);
+        bool snapTransition = lookBack != wasLookingBack;
+        wasLookingBack = lookBack;
 
         if (driverHead == null) driverHead = CarModels.FindDeep(target, "Head");
-        if (driverHead != null) driverHead.gameObject.SetActive(mode != 2);
+        if (driverHead != null) driverHead.gameObject.SetActive(mode != 2 || lookBack);
 
         float dt = Time.deltaTime;
         Vector3 vel = trb ? trb.linearVelocity : Vector3.zero;
@@ -119,7 +134,7 @@ public class CameraFollow : MonoBehaviour
         {
             cam.nearClipPlane = 0.16f;
             float baseFov = mode == 2 ? 64f : (mode == 3 ? 45f : (totalHumans == 2 ? 60f : 56f));
-            float speedFov = Mathf.Clamp01(speed / 55f) * 8f + (tcar != null && tcar.Boosting ? 9f : 0f);
+            float speedFov = Mathf.Clamp01(speed / 55f) * 8f + (tcar != null && tcar.BoostVisualActive ? 9f : 0f);
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, baseFov + speedFov, 7f * dt);
         }
 
@@ -131,19 +146,19 @@ public class CameraFollow : MonoBehaviour
             if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
             fwd.Normalize();
 
-            Vector3 aimDir = speed > 6f ? Vector3.Slerp(fwd, flatVel.normalized, 0.32f) : fwd;
-            smoothVelDir = Vector3.Slerp(smoothVelDir, aimDir, 1f - Mathf.Exp(-7.5f * dt));
+            Vector3 aimDir = lookBack ? -fwd : (speed > 6f ? Vector3.Slerp(fwd, flatVel.normalized, 0.32f) : fwd);
+            smoothVelDir = snapTransition ? aimDir : Vector3.Slerp(smoothVelDir, aimDir, 1f - Mathf.Exp(-7.5f * dt));
 
-            float dist = (isTallBus ? (mode == 0 ? 10.4f : 13.0f) : (mode == 0 ? 6.2f : 9.4f)) + (tcar != null && tcar.Boosting ? 0.55f : 0f);
+            float dist = (isTallBus ? (mode == 0 ? 10.4f : 13.0f) : (mode == 0 ? 6.2f : 9.4f)) + (tcar != null && tcar.BoostVisualActive ? 0.55f : 0f);
             float height = isTallBus ? (mode == 0 ? 5.9f : 7.8f) : (mode == 0 ? 2.45f : 5.2f);
             float lookUp = isTallBus ? 1.6f : (mode == 0 ? 1.15f : 0.9f);
             float lookAheadDist = isTallBus ? 7.5f : (mode == 0 ? 5.5f : 7.0f);
 
             Vector3 desiredPos = target.position - smoothVelDir * dist + Vector3.up * height;
-            transform.position = Vector3.Lerp(transform.position, desiredPos, 1f - Mathf.Exp(-12f * dt));
-            lookGoal = target.position + fwd * lookAheadDist + Vector3.up * lookUp;
-            Quaternion desiredRot = Quaternion.LookRotation(lookGoal - transform.position);
-            transform.rotation = Quaternion.Slerp(transform.rotation, desiredRot, 1f - Mathf.Exp(-14f * dt));
+            transform.position = snapTransition ? desiredPos : Vector3.Lerp(transform.position, desiredPos, 1f - Mathf.Exp(-12f * dt));
+            lookGoal = target.position + (lookBack ? -fwd : fwd) * lookAheadDist + Vector3.up * lookUp;
+            Quaternion desiredRot = Quaternion.LookRotation(lookGoal - transform.position, Vector3.up);
+            baseRot = snapTransition ? desiredRot : Quaternion.Slerp(baseRot, desiredRot, 1f - Mathf.Exp(-14f * dt));
         }
         else if (mode == 2)
         {
@@ -154,27 +169,32 @@ public class CameraFollow : MonoBehaviour
                 localEye = seat.localPosition + new Vector3(0f, 0.52f, 0.18f);
             else if (seat != null && Mathf.Abs(seat.localPosition.x) < 0.05f)
                 localEye = new Vector3(0f, 1.02f, 0.05f);
+            if (lookBack) localEye += new Vector3(0f, 0.65f, -0.35f);
             transform.position = chassis.TransformPoint(localEye);
-            Quaternion look = Quaternion.LookRotation(chassis.forward + chassis.up * -0.04f, chassis.up);
-            transform.rotation = Quaternion.Slerp(transform.rotation, look, 1f - Mathf.Exp(-24f * dt));
+            Vector3 dir = lookBack ? (-chassis.forward + chassis.up * -0.05f) : (chassis.forward + chassis.up * -0.04f);
+            Quaternion look = Quaternion.LookRotation(dir, chassis.up);
+            baseRot = snapTransition ? look : Quaternion.Slerp(baseRot, look, 1f - Mathf.Exp(-24f * dt));
         }
         else
         {
             lead = Vector3.Lerp(lead, Vector3.ClampMagnitude(flatVel * 0.35f, 18f), 2f * dt);
             float zoom = 1f + Mathf.Clamp01(speed / 50f) * 0.45f;
-            Vector3 desired = target.position + lead + new Vector3(0f, 42f * zoom, -20f * zoom);
-            transform.position = Vector3.Lerp(transform.position, desired, 1f - Mathf.Exp(-5f * dt));
-            Quaternion look = Quaternion.LookRotation(target.position + lead * 0.6f - transform.position);
-            transform.rotation = Quaternion.Slerp(transform.rotation, look, 1f - Mathf.Exp(-5f * dt));
+            Vector3 desired = target.position + lead + new Vector3(0f, 42f * zoom, lookBack ? 20f * zoom : -20f * zoom);
+            transform.position = snapTransition ? desired : Vector3.Lerp(transform.position, desired, 1f - Mathf.Exp(-5f * dt));
+            Quaternion look = Quaternion.LookRotation(target.position + lead * 0.6f - transform.position, Vector3.up);
+            baseRot = snapTransition ? look : Quaternion.Slerp(baseRot, look, 1f - Mathf.Exp(-5f * dt));
         }
 
-        // Mindig maradjon a kamera a földfelszín fölött (semmiképpen ne lehessen benézni a föld alá)!
+        // Mindig az elforgatatlan alap orientációval tartsuk a kamerát a földfelszín fölött (azonos távolság a földtől)!
+        transform.rotation = baseRot;
         KeepCameraAboveGround(lookGoal);
 
-        // Varázsgomba: a kép azonnal pontosan 180°-kal fordul meg és FIXEN marad (semmi billegés / oldaldőlés)!
+        // Varázsgomba: egy helyben, pontosan 180°-kal fejjel lefelé fordul (saját előre-tengelyen, slerp-visszafordítás nélkül)!
         if (tpowerups == null && target != null) tpowerups = target.GetComponent<CarPowerups>();
         if (tpowerups != null && tpowerups.MushroomActive)
-            transform.rotation *= Quaternion.Euler(0f, 0f, 180f);
+            transform.rotation = Quaternion.LookRotation(baseRot * Vector3.forward, -(baseRot * Vector3.up));
+        else
+            transform.rotation = baseRot;
     }
 
     // A kamera SOHA nem kerülhet a föld alá: tereptakarás + többpontos földfelszín feletti tartás
@@ -191,11 +211,30 @@ public class CameraFollow : MonoBehaviour
         return true;
     }
 
-    float SampleGroundY(Vector3 xzPos, float focusY)
+    bool IsThinBeam(Collider c)
     {
-        float startY = Mathf.Max(xzPos.y, focusY) + 8.0f;
-        int m = Physics.RaycastNonAlloc(new Vector3(xzPos.x, startY, xzPos.z), Vector3.down, camHits, 75f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-        float lowestCeilingY = float.PositiveInfinity;
+        Vector3 sz = c.bounds.size;
+        return (sz.x < 1.6f && sz.z < 1.6f) || sz.y < 0.7f;
+    }
+
+    float SampleOverheadCeiling(Vector3 pos, float focusY)
+    {
+        int n = Physics.RaycastNonAlloc(new Vector3(pos.x, focusY, pos.z), Vector3.up, camHits, 16f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        float lowest = float.PositiveInfinity;
+        for (int i = 0; i < n; i++)
+        {
+            if (!SolidGround(camHits[i]) || IsThinBeam(camHits[i].collider)) continue;
+            if (camHits[i].point.y > focusY + 0.8f && camHits[i].point.y < lowest)
+                lowest = camHits[i].point.y;
+        }
+        return lowest;
+    }
+
+    float SampleGroundY(Vector3 xzPos, float focusY, float ceilingCapY)
+    {
+        float maxStart = float.IsPositiveInfinity(ceilingCapY) ? (Mathf.Max(xzPos.y, focusY) + 3.0f) : Mathf.Min(Mathf.Max(xzPos.y, focusY) + 3.0f, ceilingCapY - 0.15f);
+        int m = Physics.RaycastNonAlloc(new Vector3(xzPos.x, maxStart, xzPos.z), Vector3.down, camHits, 35f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        float lowestCeilingY = ceilingCapY;
         for (int i = 0; i < m; i++)
         {
             if (!SolidGround(camHits[i])) continue;
@@ -207,21 +246,10 @@ public class CameraFollow : MonoBehaviour
         for (int i = 0; i < m; i++)
         {
             if (!SolidGround(camHits[i])) continue;
-            if (camHits[i].normal.y < 0.20f) continue;
-            if (camHits[i].point.y > lowestCeilingY - 0.1f) continue;
+            if (camHits[i].normal.y < 0.25f) continue;
+            if (camHits[i].point.y > lowestCeilingY - 0.15f) continue;
+            if (!float.IsPositiveInfinity(ceilingCapY) && camHits[i].point.y > focusY + 1.4f) continue;
             groundY = Mathf.Max(groundY, camHits[i].point.y);
-        }
-
-        // Ha magasabb domboldal van mögöttünk, magasabbról is ellenőrizzük
-        if (float.IsNegativeInfinity(groundY))
-        {
-            int hm = Physics.RaycastNonAlloc(new Vector3(xzPos.x, Mathf.Max(xzPos.y, focusY) + 45f, xzPos.z), Vector3.down, camHits, 120f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < hm; i++)
-            {
-                if (!SolidGround(camHits[i])) continue;
-                if (camHits[i].normal.y < 0.20f) continue;
-                groundY = Mathf.Max(groundY, camHits[i].point.y);
-            }
         }
         return groundY;
     }
@@ -229,60 +257,89 @@ public class CameraFollow : MonoBehaviour
     void KeepCameraAboveGround(Vector3 lookGoal)
     {
         if (target == null) return;
+        float dt = Mathf.Max(0.001f, Time.deltaTime);
         Vector3 pos = transform.position;
         Vector3 origPos = pos;
         Vector3 focus = target.position + Vector3.up * (isTallBus ? 1.5f : 1.05f);
 
-        // 1. Ha domb / fal / töltés kerül a kocsi és a kamera közé, húzzuk előre a kamerát
+        // Híd/alagút érzékelése több ponton simított mennyezet-korláttal (nincs ugrálás a híd szélén!)
+        Vector3 mid = (focus + pos) * 0.5f;
+        float carCeil = SampleOverheadCeiling(focus, focus.y);
+        float midCeil = SampleOverheadCeiling(mid, focus.y);
+        float camCeil = SampleOverheadCeiling(pos, focus.y);
+        float ceilingCap = Mathf.Min(carCeil, Mathf.Min(midCeil, camCeil));
+        float targetY = pos.y;
+        if (!float.IsPositiveInfinity(ceilingCap) && (mode == 0 || mode == 1))
+        {
+            float roofMaxY = Mathf.Max(target.position.y + 1.35f, ceilingCap - 0.55f);
+            targetY = Mathf.Min(targetY, roofMaxY);
+        }
+
+        // 1. Tereptárgy-takarás simított visszahúzással (vékony hídpillér / rács nem rántja be a kamerát!)
         if (mode == 0 || mode == 1)
         {
             Vector3 toCam = pos - focus;
             float dist = toCam.magnitude;
             if (dist > 0.6f)
             {
-                int n = Physics.RaycastNonAlloc(focus, toCam / dist, camHits, dist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                Vector3 dir = toCam / dist;
+                int n = Physics.RaycastNonAlloc(focus, dir, camHits, dist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 float best = float.MaxValue;
                 RaycastHit bestHit = default;
                 for (int i = 0; i < n; i++)
                 {
-                    if (!SolidGround(camHits[i])) continue;
+                    if (!SolidGround(camHits[i]) || IsThinBeam(camHits[i].collider)) continue;
+                    // Híd alsó lapja csak magasságot korlátozzon, ne rántsa be előre a kamerát!
+                    if (camHits[i].normal.y < -0.25f) continue;
                     if (camHits[i].distance < best) { best = camHits[i].distance; bestHit = camHits[i]; }
                 }
-                if (best < float.MaxValue)
+                float goalDist = best < float.MaxValue ? Mathf.Max(2.2f, best - 0.45f) : dist;
+                if (smoothObstDist < 0f) smoothObstDist = goalDist;
+                float rate = goalDist < smoothObstDist ? 18f : 6.5f;
+                smoothObstDist = Mathf.Lerp(smoothObstDist, goalDist, 1f - Mathf.Exp(-rate * dt));
+                if (smoothObstDist < dist - 0.05f)
                 {
-                    float d = Mathf.Max(1.4f, best - 0.42f);
-                    pos = focus + toCam / dist * d + bestHit.normal * 0.28f;
+                    pos = focus + dir * smoothObstDist;
+                    targetY = Mathf.Max(pos.y, target.position.y + 1.25f);
+                    if (!float.IsPositiveInfinity(ceilingCap))
+                        targetY = Mathf.Min(targetY, Mathf.Max(target.position.y + 1.25f, ceilingCap - 0.50f));
                 }
             }
         }
 
-        // 2. A kamera és a közeli vágósík négy sarka se mehessen a talajfelszín alá
+        // 2. A kamera soha ne mehessen a földfelszín alá (híd tetejét ignorálva!)
         float minClear = mode == 2 ? 0.45f : 0.92f;
-        float groundY = SampleGroundY(pos, focus.y);
+        float groundY = SampleGroundY(pos, focus.y, ceilingCap);
         if (mode == 0 || mode == 1)
         {
-            Vector3 r = transform.right * 0.65f;
-            Vector3 f = transform.forward * 0.35f;
-            groundY = Mathf.Max(groundY, SampleGroundY(pos + r, focus.y));
-            groundY = Mathf.Max(groundY, SampleGroundY(pos - r, focus.y));
-            groundY = Mathf.Max(groundY, SampleGroundY(pos - f, focus.y));
-            groundY = Mathf.Max(groundY, SampleGroundY(pos + f, focus.y));
+            Vector3 r = transform.right * 0.60f;
+            groundY = Mathf.Max(groundY, SampleGroundY(pos + r, focus.y, ceilingCap));
+            groundY = Mathf.Max(groundY, SampleGroundY(pos - r, focus.y, ceilingCap));
         }
 
-        if (!float.IsNegativeInfinity(groundY) && pos.y < groundY + minClear)
-            pos.y = groundY + minClear;
-        if (mode != 3 && pos.y < target.position.y + (mode == 2 ? 0.25f : 0.55f))
-        {
-            // Ha éppen szabadesésben van az autó, ne hagyjuk alulra süllyedni a pálya alá
-            pos.y = Mathf.Max(pos.y, target.position.y + 0.55f);
-        }
+        if (!float.IsNegativeInfinity(groundY) && targetY < groundY + minClear)
+            targetY = groundY + minClear;
+        if (mode != 3 && targetY < target.position.y + (mode == 2 ? 0.25f : 0.88f))
+            targetY = target.position.y + (mode == 2 ? 0.25f : 0.88f);
+
+        // Selymes függőleges szűrés: megszünteti a híd alatti / utáni egykockás akadozást!
+        if (float.IsNaN(smoothCamY)) smoothCamY = targetY;
+        float vRate = targetY < smoothCamY ? 16f : 8.5f;
+        smoothCamY = Mathf.Lerp(smoothCamY, targetY, 1f - Mathf.Exp(-vRate * dt));
+        if (!float.IsNegativeInfinity(groundY)) smoothCamY = Mathf.Max(smoothCamY, groundY + minClear);
+        if (!float.IsPositiveInfinity(ceilingCap) && (mode == 0 || mode == 1))
+            smoothCamY = Mathf.Min(smoothCamY, Mathf.Max(target.position.y + 1.05f, ceilingCap - 0.40f));
+        pos.y = smoothCamY;
 
         transform.position = pos;
-        if ((mode == 0 || mode == 1) && (pos - origPos).sqrMagnitude > 0.0004f)
+        if ((mode == 0 || mode == 1) && (pos - origPos).sqrMagnitude > 0.0025f)
         {
             Vector3 look = lookGoal - pos;
             if (look.sqrMagnitude > 0.01f)
-                transform.rotation = Quaternion.LookRotation(look);
+            {
+                baseRot = Quaternion.Slerp(baseRot, Quaternion.LookRotation(look, Vector3.up), 1f - Mathf.Exp(-14f * dt));
+                transform.rotation = baseRot;
+            }
         }
     }
 }

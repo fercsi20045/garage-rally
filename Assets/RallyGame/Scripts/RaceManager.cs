@@ -24,7 +24,7 @@ public class RaceManager : MonoBehaviour
     bool started;
     float raceStart;
     int finishCounter;
-    float firstHumanFinishedAt = -1f;
+    float firstFinishedAt = -1f;
     bool resultsShown, pointsGiven, paused, rewardsGiven;
     float fastestLap = -1f;
     RaceCar fastestLapCar;
@@ -57,9 +57,14 @@ public class RaceManager : MonoBehaviour
         bestRecord = PlayerPrefs.GetFloat(RecordKey, -1f);
 
         ApplyWeatherVisuals();
+        TataLakeDecor.AttachIfTataLake(path);
+        SkyGeeseHazard.AttachIfSkyTrack(path);
+        RickMortyMultiverse.AttachIfRickMorty(path);
+        GroundAllStreetLamps();
         SpawnCars();
         EnsureTrackItemBoxes();
         SetupCameras();
+        ApplyAllGraphicsFeatures();
 
         audioCtrl = gameObject.AddComponent<RallyAudio>();
         var humanControllers = new List<CarController>();
@@ -260,6 +265,79 @@ public class RaceManager : MonoBehaviour
         }
     }
 
+    // Minden pályán érvényesítjük a 7 vizuális effektet (normal, roughness chrome/rust, AO, soft backlit shadows, planar reflection, water caustics, fresnel rim light)!
+    void ApplyAllGraphicsFeatures()
+    {
+        foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+        {
+            if (l != null && l.type == LightType.Directional)
+            {
+                l.shadows = LightShadows.Soft;
+                l.shadowStrength = 0.85f;
+            }
+        }
+        var rockN = ProceduralTextures.RockCracksNormal();
+        var rockAO = ProceduralTextures.RockCracksAO();
+        var roughRC = ProceduralTextures.RustChromeRoughness();
+        var metalRC = ProceduralTextures.RustChromeMetallic();
+        var normRC = ProceduralTextures.RustChromeNormal();
+        var aoRC = ProceduralTextures.RustChromeAO();
+        var roadN = ProceduralTextures.AsphaltNormal();
+
+        Shader flagSh = Shader.Find("RallyGame/RallyFlag");
+        foreach (var mr in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+        {
+            if (mr == null || mr.sharedMaterial == null) continue;
+            var mat = mr.sharedMaterial;
+            string nm = mr.gameObject.name;
+            string shName = mat.shader != null ? mat.shader.name : "";
+
+            if (shName == "RallyGame/RallyTrackSurface")
+            {
+                if (mat.HasProperty("_BumpMap") && mat.GetTexture("_BumpMap") == null) mat.SetTexture("_BumpMap", roadN);
+                if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", Mathf.Max(mat.GetFloat("_BumpScale"), 1.35f));
+                if (mat.HasProperty("_OcclusionStrength")) mat.SetFloat("_OcclusionStrength", Mathf.Max(mat.GetFloat("_OcclusionStrength"), 0.82f));
+                if (mat.HasProperty("_PlanarReflectivity")) mat.SetFloat("_PlanarReflectivity", Mathf.Max(mat.GetFloat("_PlanarReflectivity"), 0.28f));
+                if (mat.HasProperty("_RimIntensity")) mat.SetFloat("_RimIntensity", Mathf.Max(mat.GetFloat("_RimIntensity"), 0.36f));
+            }
+            else if (shName == "RallyGame/RallyWater")
+            {
+                if (mat.HasProperty("_CausticsIntensity")) mat.SetFloat("_CausticsIntensity", Mathf.Max(mat.GetFloat("_CausticsIntensity"), 1.15f));
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.95f);
+            }
+            else if (shName == "RallyGame/RallyFlag" || (flagSh != null && (nm.Contains("Banner") || nm.Contains("Flag"))))
+            {
+                if (mat.HasProperty("_BacklightStrength")) mat.SetFloat("_BacklightStrength", Mathf.Max(mat.GetFloat("_BacklightStrength"), 2.0f));
+                if (mat.HasProperty("_RimIntensity")) mat.SetFloat("_RimIntensity", Mathf.Max(mat.GetFloat("_RimIntensity"), 0.62f));
+            }
+            else if (shName == "RallyGame/RallyStylizedProp")
+            {
+                if (nm.Contains("Rock") || nm.Contains("Boulder") || nm.Contains("Mesa") || nm.Contains("Cliff") || nm.Contains("Stone") || nm.Contains("Dune") || nm.Contains("Mountain"))
+                {
+                    if (mat.HasProperty("_BumpMap")) mat.SetTexture("_BumpMap", rockN);
+                    if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", Mathf.Max(mat.GetFloat("_BumpScale"), 1.85f));
+                    if (mat.HasProperty("_OcclusionMap")) mat.SetTexture("_OcclusionMap", rockAO);
+                    if (mat.HasProperty("_OcclusionStrength")) mat.SetFloat("_OcclusionStrength", 0.88f);
+                    if (nm.Contains("Sunken") && mat.HasProperty("_UnderwaterCaustics")) mat.SetFloat("_UnderwaterCaustics", 1.0f);
+                }
+                if (nm.Contains("Chrome") || nm.Contains("Pipe") || nm.Contains("Truss") || nm.Contains("Steel") || nm.Contains("Tower") || nm.Contains("Tower") || nm.Contains("Pole") || nm.Contains("Tank") || nm.Contains("Thruster"))
+                {
+                    if (mat.HasProperty("_RoughnessMap")) mat.SetTexture("_RoughnessMap", roughRC);
+                    if (mat.HasProperty("_UseRoughnessMap")) mat.SetFloat("_UseRoughnessMap", 1f);
+                    if (mat.HasProperty("_MetallicMap")) mat.SetTexture("_MetallicMap", metalRC);
+                    if (mat.HasProperty("_UseMetallicMap")) mat.SetFloat("_UseMetallicMap", 1f);
+                    if (mat.HasProperty("_BumpMap")) mat.SetTexture("_BumpMap", normRC);
+                    if (mat.HasProperty("_OcclusionMap")) mat.SetTexture("_OcclusionMap", aoRC);
+                }
+                if (nm.Contains("Spike") || nm.Contains("Fin") || nm.Contains("Antler") || nm.Contains("Stalk") || nm.Contains("Obelisk") || nm.Contains("Mountain"))
+                {
+                    if (mat.HasProperty("_RimPower")) mat.SetFloat("_RimPower", 2.4f);
+                    if (mat.HasProperty("_RimIntensity")) mat.SetFloat("_RimIntensity", Mathf.Max(mat.GetFloat("_RimIntensity"), 0.82f));
+                }
+            }
+        }
+    }
+
     static Rect GetViewportRect(int p, int humans)
     {
         if (humans <= 1) return new Rect(0f, 0f, 1f, 1f);
@@ -279,8 +357,16 @@ public class RaceManager : MonoBehaviour
         {
             paused = !paused;
             Time.timeScale = paused ? 0f : 1f;
+            Ui.ResetNav(Ui.NavActive);
         }
-        if (paused) return;
+        Ui.PollFullscreenHotkey();
+        if (paused)
+        {
+            Ui.UpdateMenuNav(true);
+            if (Ui.MenuBackPressed()) { paused = false; Time.timeScale = 1f; Ui.ResetNav(Ui.NavActive); }
+            return;
+        }
+        if (resultsShown) Ui.UpdateMenuNav(true);
         if (RallyInput.MinimapPressed) showMinimap = !showMinimap;
 
         if (!started)
@@ -319,11 +405,8 @@ public class RaceManager : MonoBehaviour
 
         if (!TimeTrial && !resultsShown)
         {
-            bool allHumansDone = humanPlayers.All(h => h.finished);
             bool allCarsDone = cars.All(c => c.finished);
-            float waitMax = humans > 1 ? 25f : 10f;
-            if ((allHumansDone && (allCarsDone || Time.time - firstHumanFinishedAt > waitMax))
-                || (firstHumanFinishedAt > 0f && Time.time - firstHumanFinishedAt > waitMax))
+            if (allCarsDone || (firstFinishedAt > 0f && Time.time - firstFinishedAt >= 10.0f))
                 ShowResults();
         }
 
@@ -353,10 +436,14 @@ public class RaceManager : MonoBehaviour
         {
             car.Finish(RaceTime, 0f);
             car.finishOrder = ++finishCounter;
-            if (car.isPlayer)
+            if (firstFinishedAt < 0f)
             {
-                if (firstHumanFinishedAt < 0f) firstHumanFinishedAt = Time.time;
-                Flash(HumanCount > 1 ? $"{car.driverName} CÉLBA ÉRT!" : "CÉLBA ÉRTÉL!", 3.5f);
+                firstFinishedAt = Time.time;
+                Flash($"1. HELYEZETT: {car.driverName}! 10 MP A BEFUTÓIG!", 3.5f);
+            }
+            else if (car.isPlayer)
+            {
+                Flash(HumanCount > 1 ? $"{car.driverName} CÉLBA ÉRT!" : "CÉLBA ÉRTÉL!", 3.0f);
             }
         }
         else if (car.isPlayer && missedSectors == 0 && HumanCount == 1)
@@ -377,15 +464,8 @@ public class RaceManager : MonoBehaviour
         {
             rewardsGiven = true;
             int bestHumanPos = results.Where(r => r.isPlayer).Select(r => results.IndexOf(r) + 1).DefaultIfEmpty(results.Count).Min();
-            earnedCoins = Mathf.Max(150, (results.Count - bestHumanPos + 1) * 180 + Mathf.Min(400, player.Car.TotalDriftScore / 8));
-            if (GameSession.Mode == GameMode.Career && bestHumanPos <= 3)
-            {
-                var era = GameSession.Eras[GameSession.CareerEraIndex];
-                earnedCoins += era.rewardCoins / bestHumanPos;
-                if (GameSession.CareerProgress <= GameSession.CareerEraIndex)
-                    GameSession.CareerProgress = GameSession.CareerEraIndex + 1;
-            }
-            GameSession.Coins += earnedCoins;
+            if (GameSession.Mode == GameMode.Career && bestHumanPos <= 3 && GameSession.CareerProgress <= GameSession.CareerEraIndex)
+                GameSession.CareerProgress = GameSession.CareerEraIndex + 1;
         }
 
         if (GameSession.Mode == GameMode.GrandPrix && !pointsGiven)
@@ -462,6 +542,13 @@ public class RaceManager : MonoBehaviour
             if (started) Ui.Text(Ui.Centered(230, 500, 110), "RAJT!", 92, TextAnchor.MiddleCenter, Ui.GreenAccent);
         }
 
+        if (!TimeTrial && !resultsShown && firstFinishedAt > 0f)
+        {
+            float rem = Mathf.Max(0f, 10.0f - (Time.time - firstFinishedAt));
+            Ui.PanelBorder(Ui.Centered(44, 460, 48), Ui.Accent, 0.88f);
+            Ui.Text(Ui.Centered(46, 460, 44), $"VERSENY ZÁRÁSA: {rem:0.0} mp", 24, TextAnchor.MiddleCenter, Ui.Accent);
+        }
+
         if (Time.time < messageUntil && !string.IsNullOrEmpty(message))
             Ui.Text(new Rect(0, Screen.height * 0.24f, Screen.width, 90 * Ui.U), message, 44, TextAnchor.MiddleCenter, Ui.Accent);
 
@@ -469,9 +556,50 @@ public class RaceManager : MonoBehaviour
         if (resultsShown) DrawResults();
     }
 
+    void GroundAllStreetLamps()
+    {
+        foreach (var tr in FindObjectsByType<Transform>(FindObjectsSortMode.None))
+        {
+            if (tr == null || tr.name != "StreetLamp") continue;
+            var pole = tr.Find("Pole");
+            if (pole == null) continue;
+            Vector3 probe = tr.position + Vector3.up * 6.5f;
+            float groundY = float.NegativeInfinity;
+            foreach (var h in Physics.RaycastAll(probe, Vector3.down, 45f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider == null || h.collider.isTrigger || h.collider.transform.IsChildOf(tr)) continue;
+                if (h.point.y > tr.position.y + 1.5f) continue;
+                if (h.point.y > groundY) groundY = h.point.y;
+            }
+            if (!float.IsNegativeInfinity(groundY))
+            {
+                float topY = tr.position.y + 6.8f;
+                float botY = groundY - 0.55f;
+                float hLen = Mathf.Max(2.0f, topY - botY);
+                pole.position = new Vector3(tr.position.x, (topY + botY) * 0.5f, tr.position.z);
+                pole.localScale = new Vector3(pole.localScale.x, hLen * 0.5f, pole.localScale.z);
+            }
+            // Gyermek ütközők kikapcsolása és közvetlenül a StreetLamp gyökérre tett trigger,
+            // hogy a BreakableLampPole.OnTriggerEnter MINDIG lefusson ütközéskor!
+            foreach (var c in tr.GetComponentsInChildren<Collider>(true))
+                if (c != null && c.transform != tr) c.enabled = false;
+            var rootCol = tr.GetComponent<CapsuleCollider>() ?? tr.gameObject.AddComponent<CapsuleCollider>();
+            rootCol.isTrigger = true;
+            float colH = Mathf.Max(6.0f, pole.localScale.y * 2f);
+            rootCol.height = colH;
+            rootCol.radius = 0.55f;
+            rootCol.center = new Vector3(0f, pole.localPosition.y, 0f);
+            if (tr.GetComponent<BreakableLampPole>() == null)
+                tr.gameObject.AddComponent<BreakableLampPole>();
+        }
+    }
+
     void EnsureTrackItemBoxes()
     {
-        if (FindObjectsByType<ItemBox>(FindObjectsSortMode.None).Length >= 3) return;
+        var existing = FindObjectsByType<ItemBox>(FindObjectsSortMode.None);
+        if (existing.Length >= 35) return;
+        for (int i = 0; i < existing.Length; i++)
+            if (existing[i] != null) Destroy(existing[i].gameObject);
         float[] fracs = { 0.10f, 0.24f, 0.38f, 0.52f, 0.66f, 0.80f, 0.92f };
         int n = path.Count;
         foreach (float f in fracs)
@@ -482,8 +610,8 @@ public class RaceManager : MonoBehaviour
             Vector3 cPos = path.Point(idx);
             Vector3 t = path.Tangent(idx);
             Vector3 right = Vector3.Cross(Vector3.up, t);
-            float span = Mathf.Min(3.4f, path.width * 0.28f);
-            for (int lane = -1; lane <= 1; lane++)
+            float span = Mathf.Min(2.45f, path.width * 0.20f);
+            for (int lane = -2; lane <= 2; lane++)
                 ItemBox.Spawn(null, cPos + right * (lane * span), Quaternion.LookRotation(t));
         }
     }
@@ -552,6 +680,39 @@ public class RaceManager : MonoBehaviour
                 GUI.color = Color.white;
             }
         }
+
+        // 3. Törött szélvédő effekt (Tata Öreg-tó nyugdíjas elütésekor)
+        if (rc.Car != null && rc.Car.CrackedWindshieldActive)
+        {
+            Texture2D crack = ProceduralTextures.CrackedWindshieldIcon();
+            if (crack)
+            {
+                GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(rc.Car.CrackedWindshieldTimer));
+                GUI.DrawTexture(new Rect(0f, 0f, vw * U, vh * U), crack, ScaleMode.StretchToFill);
+                GUI.color = Color.white;
+            }
+        }
+        if (rc.Car != null && rc.Car.InvertSteerActive)
+            Ui.Text(new Rect(0f, 88 * U, vw * U, 34 * U), $"KOCCINTÓS! FORDÍTOTT KORMÁNY ({rc.Car.InvertSteerTimer:0.0} mp)", 18, TextAnchor.MiddleCenter, new Color(1f, 0.42f, 0.25f));
+        if (rc.Car != null && rc.Car.OilSlipActive)
+            Ui.Text(new Rect(0f, 122 * U, vw * U, 30 * U), $"OLAJCSÚSZÁS ({rc.Car.OilSlipTimer:0.0} mp)", 16, TextAnchor.MiddleCenter, new Color(0.98f, 0.84f, 0.14f));
+
+        // 4. Rossz irány jelzés: behajtani tilos tábla + szöveg alatta
+        if (rc.portalFlashTimer > 0f)
+        {
+            float a = Mathf.Clamp01(rc.portalFlashTimer / 0.34f);
+            Ui.Rect(new Rect(0f, 0f, vw * U, vh * U), new Color(0.32f, 1.0f, 0.24f, a * 0.42f));
+        }
+
+        if (rc.WrongWay)
+        {
+            Texture2D sign = ProceduralTextures.WrongWaySignIcon();
+            float ssz = (vw < 700 ? 86f : 128f) * U;
+            float sx = (vw * U - ssz) * 0.5f;
+            float sy = 150f * U;
+            if (sign) GUI.DrawTexture(new Rect(sx, sy, ssz, ssz), sign, ScaleMode.ScaleToFit);
+            Ui.Text(new Rect(0f, sy + ssz + 6f * U, vw * U, 44f * U), "Hülye vagy, rossz irány!", 28, TextAnchor.MiddleCenter, new Color(1f, 0.24f, 0.22f));
+        }
     }
 
     void DrawHeldPowerupBadge(RaceCar rc, Rect cardRect, int playerIdx, bool compact)
@@ -562,7 +723,13 @@ public class RaceManager : MonoBehaviour
         Color borderCol = item == PowerupType.TurboBoost ? Ui.CyanAccent
                         : (item == PowerupType.MagicMushroom ? new Color(0.95f, 0.25f, 0.85f)
                         : (item == PowerupType.SmokeJoint ? new Color(0.45f, 0.95f, 0.45f)
-                        : new Color(0.45f, 0.50f, 0.58f)));
+                        : (item == PowerupType.PenisRocket ? new Color(1f, 0.42f, 0.66f)
+                        : (item == PowerupType.TrafficCone ? new Color(1f, 0.54f, 0.12f)
+                        : (item == PowerupType.Shield ? Color.HSVToRGB(Mathf.Repeat(Time.time * 0.9f, 1f), 0.85f, 1f)
+                        : (item == PowerupType.OilBarrel ? new Color(0.98f, 0.80f, 0.10f)
+                        : (item == PowerupType.HomingMissile ? new Color(0.94f, 0.18f, 0.16f)
+                        : (item == PowerupType.AlienUFO ? new Color(0.24f, 1.0f, 0.45f)
+                        : new Color(0.45f, 0.50f, 0.58f)))))))));
         Ui.PanelBorder(cardRect, borderCol, item == PowerupType.None ? 0.50f : 0.86f);
 
         string keyTxt = RallyInput.HasPadFor(playerIdx)
@@ -584,17 +751,40 @@ public class RaceManager : MonoBehaviour
         }
 
         string label = CarPowerups.ItemName(item);
+        if (item == PowerupType.PenisRocket && pu != null && pu.heldCharges > 0)
+            label = $"Rakéta ×{pu.heldCharges}";
+        Texture2D iconTex = item == PowerupType.TurboBoost ? ProceduralTextures.SpeedyBagIcon()
+                          : (item == PowerupType.PenisRocket ? ProceduralTextures.PenisRocketIcon()
+                          : (item == PowerupType.TrafficCone ? ProceduralTextures.TrafficConeIcon()
+                          : (item == PowerupType.Shield ? ProceduralTextures.ShieldIcon()
+                          : (item == PowerupType.OilBarrel ? ProceduralTextures.OilBarrelIcon()
+                          : (item == PowerupType.HomingMissile ? ProceduralTextures.HomingMissileIcon()
+                          : (item == PowerupType.AlienUFO ? ProceduralTextures.AlienUfoIcon() : null))))));
         if (!compact)
         {
-            Ui.Text(new Rect(cardRect.x + 6 * U, cardRect.y + 10 * U, cardRect.width - 12 * U, 44 * U),
-                label, 18, TextAnchor.MiddleCenter, borderCol);
-            Ui.Text(new Rect(cardRect.x + 6 * U, cardRect.yMax - 36 * U, cardRect.width - 12 * U, 28 * U),
-                $"AKTIVÁLÁS: {keyTxt}", 15, TextAnchor.MiddleCenter, Color.white);
+            if (iconTex != null)
+            {
+                float isz = cardRect.height * 0.56f;
+                GUI.DrawTexture(new Rect(cardRect.center.x - isz * 0.5f, cardRect.y + 6 * U, isz, isz), iconTex, ScaleMode.ScaleToFit);
+                Ui.Text(new Rect(cardRect.x + 4 * U, cardRect.yMax - 44 * U, cardRect.width - 8 * U, 24 * U),
+                    label, 14, TextAnchor.MiddleCenter, borderCol);
+                Ui.Text(new Rect(cardRect.x + 4 * U, cardRect.yMax - 22 * U, cardRect.width - 8 * U, 20 * U),
+                    keyTxt, 12, TextAnchor.MiddleCenter, Color.white);
+            }
+            else
+            {
+                Ui.Text(new Rect(cardRect.x + 6 * U, cardRect.y + 10 * U, cardRect.width - 12 * U, 44 * U),
+                    label, 16, TextAnchor.MiddleCenter, borderCol);
+                Ui.Text(new Rect(cardRect.x + 6 * U, cardRect.yMax - 36 * U, cardRect.width - 12 * U, 28 * U),
+                    $"AKTIVÁLÁS: {keyTxt}", 15, TextAnchor.MiddleCenter, Color.white);
+            }
         }
         else
         {
-            Ui.Text(new Rect(cardRect.x + 4 * U, cardRect.y + 4 * U, cardRect.width - 8 * U, 28 * U),
-                label, 12, TextAnchor.MiddleCenter, borderCol);
+            if (iconTex != null)
+                GUI.DrawTexture(new Rect(cardRect.x + 6 * U, cardRect.y + 6 * U, 26 * U, 26 * U), iconTex, ScaleMode.ScaleToFit);
+            Ui.Text(new Rect(cardRect.x + (iconTex != null ? 30 * U : 4 * U), cardRect.y + 4 * U, cardRect.width - (iconTex != null ? 34 * U : 8 * U), 28 * U),
+                label, 10, TextAnchor.MiddleCenter, borderCol);
             Ui.Text(new Rect(cardRect.x + 4 * U, cardRect.yMax - 24 * U, cardRect.width - 8 * U, 20 * U),
                 keyTxt, 11, TextAnchor.MiddleCenter, Color.white);
         }
@@ -652,7 +842,7 @@ public class RaceManager : MonoBehaviour
         else if (playerPu != null && playerPu.SmokeActive)
         {
             Ui.PanelBorder(Ui.Centered(48, 460, 44), new Color(0.45f, 0.95f, 0.45f), 0.86f);
-            Ui.Text(Ui.Centered(50, 460, 40), $"FÜSTÖS CIGI! ({playerPu.smokeTimer:0.0} mp)", 20, TextAnchor.MiddleCenter, Color.white);
+            Ui.Text(Ui.Centered(50, 460, 40), $"Cigaretta Bagaretta! ({playerPu.smokeTimer:0.0} mp)", 20, TextAnchor.MiddleCenter, Color.white);
         }
 
         if (player.Car.BananaSlipped)
@@ -695,7 +885,7 @@ public class RaceManager : MonoBehaviour
         Ui.PanelBorder(hpBg, new Color(0.35f, 0.38f, 0.44f), 0.78f);
         Color hpCol = hpN > 0.5f ? Ui.GreenAccent : (hpN > 0.25f ? Ui.Accent : new Color(0.95f, 0.18f, 0.14f));
         Ui.Rect(new Rect(hpBg.x + 3 * U, hpBg.y + 3 * U, (hpBg.width - 6 * U) * hpN, hpBg.height - 6 * U), hpCol);
-        Ui.Text(hpBg, $"ÉLETERŐ: {Mathf.CeilToInt(player.Car.Health)}%", 13, TextAnchor.MiddleCenter, Color.white, false);
+        Ui.Text(hpBg, $"ÉLETERŐ: {Mathf.CeilToInt(player.Car.Health)} / {Mathf.RoundToInt(player.Car.MaxHealth)} HP", 13, TextAnchor.MiddleCenter, Color.white, false);
 
         Rect dash = Ui.Centered(1006, 460, 56);
         Ui.Panel(dash, 0.78f);
@@ -748,8 +938,8 @@ public class RaceManager : MonoBehaviour
         }
         Ui.Text(Ui.R(22, 1044, 1280, 26),
             RallyInput.HasPadFor(0)
-                ? "Kontroller: RT/LT Gáz/Fék | A Kézifék | LB Nitro | X Tárgy | RB Kamera | Y Vissza   (Billentyűzet: WASD + Space + Shift + E)"
-                : "W/S: Gáz/Fék  A/D: Kormány  SPACE: Drift  SHIFT: Nitro  E: Tárgy  C: Kamera  R: Vissza  M: Térkép",
+                ? "Kontroller: RT/LT Gáz/Fék | A Kézifék | LB Nitro | X Tárgy | RB Hátranézés | Y Vissza   (Billentyűzet: WASD + Space + Shift + E)"
+                : "W/S: Gáz/Fék  A/D: Kormány  SPACE: Drift  SHIFT: Nitro  E: Tárgy  C: Hátranézés  R: Vissza  M: Térkép",
             15, TextAnchor.MiddleLeft, new Color(1, 1, 1, 0.78f));
     }
 
@@ -829,7 +1019,7 @@ public class RaceManager : MonoBehaviour
             else if (splitPu != null && splitPu.SmokeActive)
             {
                 Ui.PanelBorder(Ui.R((vw - 230) * 0.5f, 52, 230, 30), new Color(0.45f, 0.95f, 0.45f), 0.84f);
-                Ui.Text(Ui.R((vw - 230) * 0.5f, 52, 230, 30), $"FÜSTÖS CIGI! {splitPu.smokeTimer:0.0}mp", 14, TextAnchor.MiddleCenter, Color.white);
+                Ui.Text(Ui.R((vw - 230) * 0.5f, 52, 230, 30), $"Cigaretta Bagaretta! {splitPu.smokeTimer:0.0}mp", 13, TextAnchor.MiddleCenter, Color.white);
             }
             DrawHeldPowerupBadge(rc, Ui.R(vw - 150, 76, 136, 62), p, true);
 
@@ -916,15 +1106,18 @@ public class RaceManager : MonoBehaviour
 
     void DrawPause()
     {
+        Ui.BeginNavGui();
         Ui.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, 0.65f));
         Ui.Text(new Rect(0, 210 * Ui.U, Screen.width, 90 * Ui.U), "SZÜNET", 72, TextAnchor.MiddleCenter, Ui.Accent);
         if (Ui.Button(Ui.Centered(370, 400, 68), "Folytatás")) { paused = false; Time.timeScale = 1f; }
         if (Ui.Button(Ui.Centered(456, 400, 68), "Újraindítás")) GameSession.LoadTrack(GameSession.TrackIndex);
-        if (Ui.Button(Ui.Centered(542, 400, 68), "Főmenü")) GameSession.LoadMenu();
+        if (Ui.Button(Ui.Centered(542, 400, 68), "Tálcára tétel")) Ui.MinimizeWindow();
+        if (Ui.Button(Ui.Centered(628, 400, 68), "Főmenü")) GameSession.LoadMenu();
     }
 
     void DrawResults()
     {
+        Ui.BeginNavGui();
         Ui.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, 0.72f));
         Rect box = Ui.Centered(85, 1340, 820);
         Ui.PanelBorder(box, Ui.GreenAccent, 0.90f);
@@ -935,7 +1128,7 @@ public class RaceManager : MonoBehaviour
                 ? $"GRAND PRIX {GameSession.GpRound + 1}/{GameSession.GpTracks.Length}. FUTAM – EREDMÉNY"
                 : (GameSession.Mode == GameMode.Career ? $"KARRIER: {GameSession.Eras[GameSession.CareerEraIndex].name.ToUpper()}" : "VERSENY VÉGEREDMÉNY"));
         Ui.Text(Ui.Centered(105, 1280, 60), title, 40, TextAnchor.MiddleCenter, Ui.Accent);
-        Ui.Text(Ui.Centered(162, 1280, 36), $"{path.trackName}  |  +{earnedCoins} érme jutalom", 24, TextAnchor.MiddleCenter, Ui.GreenAccent);
+        Ui.Text(Ui.Centered(162, 1280, 36), path.trackName, 24, TextAnchor.MiddleCenter, Ui.GreenAccent);
 
         float x0 = (Screen.width / Ui.U - 1260) * 0.5f;
         float y = 225;

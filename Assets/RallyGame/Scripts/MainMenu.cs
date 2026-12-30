@@ -5,8 +5,8 @@ using UnityEngine.InputSystem;
 #endif
 
 // Rallycross Legends ihletésű Főmenü, Osztott képernyős (2-4 fős) előtér és Garázs stúdió:
-// - RALLY, DRIFT, VERSENY, KLASSZIKUS, GOKART és EXTRA (Bevásárlókocsi!) kategóriák
-// - Teljes testreszabás, távolabbi kamera, mindig felénk forduló sofőr eredeti fotóval
+// - RALLY, DRIFT, VERSENY, KLASSZIKUS és EXTRA kategóriák
+// - Teljes testreszabás, kontrolleres menü-navigáció és teljes képernyős mód
 public class MainMenu : MonoBehaviour
 {
     public Transform showCar;
@@ -14,6 +14,7 @@ public class MainMenu : MonoBehaviour
 
     enum Page { Main, Career, PickTrackRace, PickTrackTrial, SplitScreen, Garage, Settings, GpFinal }
     Page page = Page.Main;
+    Page lastPage = Page.Main;
     int garageTab;
     int selectedTierFilter = -1;
     CarStyle edit;
@@ -31,6 +32,7 @@ public class MainMenu : MonoBehaviour
     {
         Time.timeScale = 1f;
         Application.runInBackground = true;
+        Ui.InitFullscreenFromPrefs();
         cam = Camera.main;
         if (cam != null)
         {
@@ -63,11 +65,23 @@ public class MainMenu : MonoBehaviour
         enabled = false;
         yield return null;
         int origModel = GameSession.PlayerStyle.carModel;
+        bool hasKartEntry = System.Array.Exists(CarModels.All, e => e.file == "kart-oobi");
+        bool hasKartTier = System.Array.Exists(CarModels.TierNames, t => t == "GOKART");
+        Debug.Log($"SMOKE_V101_GOKART_OK: count={CarModels.Count} hasKartEntry={hasKartEntry} hasKartTier={hasKartTier}");
+
         for (int i = 0; i < TrackLayouts.All.Length; i++)
         {
             string sceneName = TrackLayouts.All[i].sceneName;
             Debug.Log($"SMOKE_TRACK_START: idx={i} scene={sceneName}");
-            string testModelId = i == 1 ? "hearse" : (i == 2 ? "hunter-car" : (i == 3 ? "bathtub" : (i == 4 ? "batmobile" : null)));
+            string testModelId = i == 1 ? "hearse"
+                               : (i == 2 ? "hunter-car"
+                               : (i == 3 ? "bathtub"
+                               : (i == 4 ? "batmobile"
+                               : (i == 5 ? "battle-bus"
+                               : (i == 6 ? "shopping-cart"
+                               : (i == 7 ? "baby-walker"
+                               : (i == 8 ? "lowrider"
+                               : (i == 9 ? "police-car" : null))))))));
             if (testModelId != null) GameSession.PlayerStyle.carModel = CarModels.IndexOf(testModelId);
             GameSession.StartSingleRace(i);
             float deadline = Time.realtimeSinceStartup + 10f;
@@ -90,20 +104,98 @@ public class MainMenu : MonoBehaviour
                     pu.ActivateHeldItem();
                     pu.GrantItem(PowerupType.SmokeJoint);
                     pu.ActivateHeldItem();
+                    int boxCount = FindObjectsByType<ItemBox>(FindObjectsSortMode.None).Length;
                     pu.GrantItem(PowerupType.TurboBoost);
-                    pu.ActivateHeldItem();
-                    pu.ApplyMagicMushroom(10.0f);
-                    float camWait = Time.realtimeSinceStartup + 0.35f;
-                    while (Time.realtimeSinceStartup < camWait) yield return null;
-                    float camRoll = Camera.main != null ? Camera.main.transform.eulerAngles.z : -1f;
-                    float camUpY = Camera.main != null ? Camera.main.transform.up.y : 1f;
-                    float camClear = Camera.main != null ? (Camera.main.transform.position.y - pCar.transform.position.y) : -99f;
-
+                    float nitroPre = pCar.Car.Nitro;
+                    float bagWait = Time.realtimeSinceStartup + 0.15f;
+                    while (Time.realtimeSinceStartup < bagWait) yield return null;
                     string logDir = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "..", "Logs"));
                     if (!System.IO.Directory.Exists(logDir)) logDir = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "Logs"));
                     System.IO.Directory.CreateDirectory(logDir);
+                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(logDir, "Verify_v102_SpeedyGonzales.png"));
+                    yield return null; yield return null;
+                    pu.ActivateHeldItem();
+                    float nitroPost = pCar.Car.Nitro;
+                    bool speedyOn = pCar.Car.SpeedyActive;
+
+                    pu.GrantItem(PowerupType.PenisRocket);
+                    int charges0 = pu.heldCharges;
+                    pu.ActivateHeldItem();
+                    int charges1 = pu.heldCharges;
+                    pu.GrantItem(PowerupType.TrafficCone);
+                    pu.ActivateHeldItem();
+                    pu.GrantItem(PowerupType.OilBarrel);
+                    pu.ActivateHeldItem();
+                    pu.GrantItem(PowerupType.HomingMissile);
+                    pu.ActivateHeldItem();
+                    pu.GrantItem(PowerupType.Shield);
+                    pu.ActivateHeldItem();
+                    Debug.Log($"SMOKE_V106_ITEMS_OK: boxes={boxCount} nitroPre={nitroPre:0.00} nitroPost={nitroPost:0.00} speedyOn={speedyOn} rocketCharges={charges0}->{charges1} shield={pu.ShieldActive}");
+                    pu.shieldTimer = 0f;
+
+                    // Kézi Respawn HP teszt: megmarad az életerő és nincs sebezhetetlenség!
+                    pCar.Car.TakeDamage(38f, pCar.transform.position);
+                    float hpPre = pCar.Car.Health;
+                    pCar.Respawn();
+                    float hpPost = pCar.Car.Health;
+                    pCar.Car.TakeDamage(10f, pCar.transform.position);
+                    float hpAfterImmediateDmg = pCar.Car.Health;
+                    Debug.Log($"SMOKE_V102_RESPAWN_OK: hpPre={hpPre:0} hpPost={hpPost:0} hpAfterImmediateDmg={hpAfterImmediateDmg:0}");
+                    pCar.Car.ResetHealth();
+
+                    pu.ApplyMagicMushroom(10.0f);
+                    float camWait = Time.realtimeSinceStartup + 0.65f;
+                    while (Time.realtimeSinceStartup < camWait) yield return null;
+                    float camRoll = Camera.main != null ? Camera.main.transform.eulerAngles.z : -1f;
+                    float camUpY = Camera.main != null ? Camera.main.transform.up.y : 1f;
+                    float camRightY = Camera.main != null ? Camera.main.transform.right.y : 1f;
+                    float camClear = Camera.main != null ? (Camera.main.transform.position.y - pCar.transform.position.y) : -99f;
+
                     ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(logDir, "Verify_Runtime_Trip180.png"));
                     yield return null; yield return null;
+
+                    // Landolási felfüggesztés-teszt: felemeljük az autót és leejtjük oldalnézeti kamerával
+                    pu.mushroomTimer = 0f;
+                    pu.hallucinations.Clear();
+                    var pRb = pCar.GetComponent<Rigidbody>();
+                    if (pRb != null)
+                    {
+                        var cf0 = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+                        if (cf0 != null) cf0.enabled = false;
+                        pRb.linearVelocity = Vector3.zero;
+                        pRb.position = pCar.transform.position + Vector3.up * 5.2f;
+                        pCar.transform.position = pRb.position;
+                        float minDist = 99f, maxWheelY = -99f;
+                        float dropEnd = Time.realtimeSinceStartup + 1.45f;
+                        bool snapShot = false;
+                        while (Time.realtimeSinceStartup < dropEnd)
+                        {
+                            if (pCar.Car.wheelPoints != null && pCar.Car.wheelVisuals != null)
+                            {
+                                for (int wi = 0; wi < 4; wi++)
+                                {
+                                    float wy = pCar.Car.wheelVisuals[wi].localPosition.y - pCar.Car.wheelPoints[wi].localPosition.y;
+                                    if (wy > maxWheelY) maxWheelY = wy;
+                                    if (Physics.Raycast(pCar.Car.wheelPoints[wi].position, -pCar.transform.up, out RaycastHit wh, 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && wh.rigidbody != pRb)
+                                        if (wh.distance < minDist) minDist = wh.distance;
+                                }
+                            }
+                            if (!snapShot && pCar.Car.Grounded && pRb.linearVelocity.y <= 0.1f && Time.realtimeSinceStartup > dropEnd - 0.85f)
+                            {
+                                snapShot = true;
+                                if (Camera.main != null)
+                                {
+                                    Camera.main.transform.position = pCar.transform.position + pCar.transform.right * 4.4f + Vector3.up * 0.85f;
+                                    Camera.main.transform.LookAt(pCar.transform.position + Vector3.up * 0.45f);
+                                }
+                                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(logDir, "Verify_v101_LandingSuspension.png"));
+                                yield return null;
+                            }
+                            yield return null;
+                        }
+                        if (cf0 != null) cf0.enabled = true;
+                        Debug.Log($"SMOKE_V101_LANDING_OK: minRayDist={minDist:0.00} maxWheelOffset={maxWheelY:0.00} wheelRadius={pCar.Car.wheelRadius:0.00}");
+                    }
 
                     pCar.Car.TakeDamage(150f, pCar.transform.position);
                     float endT = Time.realtimeSinceStartup + 0.40f;
@@ -112,8 +204,6 @@ public class MainMenu : MonoBehaviour
                     yield return null; yield return null;
                     int debrisNow = GameObject.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None).Length;
 
-                    pu.mushroomTimer = 0f;
-                    pu.hallucinations.Clear();
                     pu.ApplySmokeJoint(10.0f);
                     endT = Time.realtimeSinceStartup + 0.40f;
                     while (Time.realtimeSinceStartup < endT) yield return null;
@@ -122,7 +212,7 @@ public class MainMenu : MonoBehaviour
 
                     endT = Time.realtimeSinceStartup + 1.45f;
                     while (Time.realtimeSinceStartup < endT) yield return null;
-                    Debug.Log($"SMOKE_POWERUPS_SHATTER_OK: camUpY={camUpY:0.00} camRoll={camRoll:0.0} camClear={camClear:0.00} debrisRbs={debrisNow} smoke={pu.SmokeActive} respawnHp={pCar.Car.Health:0}");
+                    Debug.Log($"SMOKE_POWERUPS_SHATTER_OK: camUpY={camUpY:0.00} camRightY={camRightY:0.00} camRoll={camRoll:0.0} camClear={camClear:0.00} debrisRbs={debrisNow} smoke={pu.SmokeActive} respawnHp={pCar.Car.Health:0}");
                 }
             }
 
@@ -176,11 +266,146 @@ public class MainMenu : MonoBehaviour
                     }
                     else
                     {
-                        float t3 = Time.realtimeSinceStartup + 1.4f;
-                        while (Time.realtimeSinceStartup < t3) yield return null;
-                        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(logDir2, i == 3 ? "Verify_Runtime_Bathtub.png" : "Verify_Runtime_Batmobile.png"));
-                        yield return null; yield return null;
-                        Debug.Log($"SMOKE_VEHICLE_OK: model={testModelId}");
+                        var pd = pc.GetComponent<PlayerDriver>();
+                        if (pd != null) pd.enabled = false;
+                        pc.Car.input = new CarInput { brake = 1f };
+
+                        if (testModelId == "batmobile")
+                        {
+                            var cf = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+                            if (cf != null) cf.enabled = false;
+                            bool hasWindGlass = CarModels.FindDeep(pc.transform, "BatWindshieldBubble") != null
+                                             || CarModels.FindDeep(pc.transform, "BatCanopyRear") != null;
+                            var rg = pc.GetComponentInChildren<BatRobinGrapple>(true);
+                            int rCol = (rg != null && rg.robin != null) ? rg.robin.GetComponentsInChildren<Collider>(true).Length : -1;
+                            if (Camera.main != null)
+                            {
+                                Camera.main.transform.position = pc.transform.position + pc.transform.right * 3.8f + pc.transform.forward * 2.2f + Vector3.up * 2.4f;
+                                Camera.main.transform.LookAt(pc.transform.position + Vector3.up * 0.85f);
+                                yield return null;
+                            }
+                            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(logDir2, "Verify_v101_Batmobile_Seated.png"));
+                            yield return null; yield return null;
+
+                            pc.Car.TakeDamage(55f, pc.transform.position);
+                            float t4 = Time.realtimeSinceStartup + 0.35f;
+                            while (Time.realtimeSinceStartup < t4) yield return null;
+                            if (Camera.main != null)
+                            {
+                                Camera.main.transform.position = pc.transform.position + pc.transform.right * 4.5f - pc.transform.forward * 7.8f + Vector3.up * 3.8f;
+                                Camera.main.transform.LookAt(pc.transform.position + pc.transform.right * 2.5f + Vector3.up * 3.4f);
+                                yield return null;
+                            }
+                            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(logDir2, "Verify_v101_Batmobile_RobinGrapple.png"));
+                            yield return null; yield return null;
+                            Debug.Log($"SMOKE_V101_BAT_OK: hasGlass={hasWindGlass} robinEscaped={(rg != null && rg.Escaped)} hasRope={(rg != null && rg.Rope != null)} robinColliders={rCol}");
+                        }
+                        else if (testModelId == "battle-bus")
+                        {
+                            var cf = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+                            if (cf != null) cf.enabled = false;
+                            var bd = pc.GetComponentInChildren<BattleBusDropper>(true);
+                            pc.Car.TakeDamage(42f, pc.transform.position);
+                            float t4 = Time.realtimeSinceStartup + 0.50f;
+                            while (Time.realtimeSinceStartup < t4) yield return null;
+                            if (Camera.main != null)
+                            {
+                                Camera.main.transform.position = pc.transform.position - pc.transform.forward * 7.2f + pc.transform.right * 3.8f + Vector3.up * 3.2f;
+                                Camera.main.transform.LookAt(pc.transform.position - pc.transform.forward * 1.6f + Vector3.up * 1.5f);
+                                yield return null;
+                            }
+                            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(logDir2, "Verify_v102_BattleBus_Door.png"));
+                            yield return null; yield return null;
+                            int jCount = bd != null ? bd.DroppedCount : -1;
+                            float doorAng = bd != null ? bd.DoorAngle : 0f;
+                            bool hasHoodNum = CarModels.FindDeep(pc.transform, "NumberBg") != null;
+                            Debug.Log($"SMOKE_V102_BUS_OK: hp={pc.Car.Health:0} droppedJumpers={jCount} doorAngle={doorAng:0.0} hasHoodNum={hasHoodNum}");
+                        }
+                        else if (testModelId == "lowrider")
+                        {
+                            var cf = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+                            if (cf != null) cf.enabled = false;
+                            var lp = pc.GetComponentInChildren<LowriderPassengers>(true);
+                            int dollarCnt = 0;
+                            foreach (var tr in pc.GetComponentsInChildren<Transform>(true))
+                                if (tr.name == "DollarEmblem") dollarCnt++;
+                            pc.Car.TakeDamage(35f, pc.transform.position);
+                            float t4 = Time.realtimeSinceStartup + 0.55f;
+                            while (Time.realtimeSinceStartup < t4) yield return null;
+                            if (Camera.main != null)
+                            {
+                                Camera.main.transform.position = pc.transform.position + pc.transform.right * 4.4f + pc.transform.forward * 2.6f + Vector3.up * 2.1f;
+                                Camera.main.transform.LookAt(pc.transform.position + Vector3.up * 0.75f);
+                                yield return null;
+                            }
+                            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(logDir2, "Verify_v102_Lowrider.png"));
+                            yield return null; yield return null;
+                            bool hasHoodNum = CarModels.FindDeep(pc.transform, "NumberBg") != null;
+                            Debug.Log($"SMOKE_V102_LOWRIDER_OK: hp={pc.Car.Health:0} exited={(lp != null ? lp.ExitedCount : -1)} doorR={(lp != null ? lp.DoorAngleR : 0f):0.0} dollarRims={dollarCnt} hasHoodNum={hasHoodNum}");
+                        }
+                        else if (testModelId == "police-car")
+                        {
+                            var cf = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+                            if (cf != null) cf.enabled = false;
+                            var ps = pc.GetComponentInChildren<PoliceSiren>(true);
+                            pc.Car.TakeDamage(55f, pc.transform.position);
+                            float t4 = Time.realtimeSinceStartup + 0.45f;
+                            while (Time.realtimeSinceStartup < t4) yield return null;
+                            if (Camera.main != null)
+                            {
+                                Camera.main.transform.position = pc.transform.position + pc.transform.right * 4.2f + pc.transform.forward * 3.8f + Vector3.up * 2.3f;
+                                Camera.main.transform.LookAt(pc.transform.position + Vector3.up * 0.9f);
+                                yield return null;
+                            }
+                            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(logDir2, "Verify_v102_PoliceSiren.png"));
+                            yield return null; yield return null;
+                            bool hasHoodNum = CarModels.FindDeep(pc.transform, "NumberBg") != null;
+                            Debug.Log($"SMOKE_V102_POLICE_OK: hp={pc.Car.Health:0} sirenActive={(ps != null && ps.SirenActive)} hasHoodNum={hasHoodNum}");
+                        }
+                        else if (testModelId == "shopping-cart" || testModelId == "baby-walker")
+                        {
+                            var cf = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+                            if (cf != null) cf.enabled = false;
+                            var drvObj = CarModels.FindDeep(pc.transform, "SeatedDriver");
+                            float drvScaleNow = drvObj != null ? drvObj.localScale.x : -1f;
+                            bool hasHoodNum = CarModels.FindDeep(pc.transform, "NumberBg") != null;
+                            bool hasLegs = pc.GetComponentInChildren<BabyWalkerLegs>(true) != null;
+                            if (testModelId == "baby-walker")
+                            {
+                                pc.Car.input = new CarInput { throttle = 1f };
+                                float t4 = Time.realtimeSinceStartup + 0.85f;
+                                while (Time.realtimeSinceStartup < t4) yield return null;
+                            }
+                            if (Camera.main != null)
+                            {
+                                Camera.main.transform.position = pc.transform.position + pc.transform.right * 3.1f + pc.transform.forward * 2.3f + Vector3.up * 1.9f;
+                                Camera.main.transform.LookAt(pc.transform.position + Vector3.up * 0.95f);
+                                yield return null;
+                            }
+                            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(logDir2, testModelId == "shopping-cart" ? "Verify_v101_ShoppingCart_Driver.png" : "Verify_v102_BabyWalker_Legs.png"));
+                            yield return null; yield return null;
+                            Debug.Log($"SMOKE_V102_DRIVER_FIT_OK: model={testModelId} driverScale={drvScaleNow:0.00} hasHoodNum={hasHoodNum} hasLegs={hasLegs}");
+                        }
+                        else
+                        {
+                            // Bathtub: <50% HP leállítja a zuhanyt és leereszti a vizet!
+                            var cf = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+                            if (cf != null) cf.enabled = false;
+                            var td = pc.GetComponentInChildren<BathtubDrain>(true);
+                            pc.Car.TakeDamage(55f, pc.transform.position);
+                            float t3 = Time.realtimeSinceStartup + 2.8f;
+                            while (Time.realtimeSinceStartup < t3) yield return null;
+                            if (Camera.main != null)
+                            {
+                                Camera.main.transform.position = pc.transform.position + pc.transform.right * 3.6f + pc.transform.forward * 2.2f + Vector3.up * 2.5f;
+                                Camera.main.transform.LookAt(pc.transform.position + Vector3.up * 0.9f);
+                                yield return null;
+                            }
+                            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(logDir2, "Verify_v102_BathtubDrain.png"));
+                            yield return null; yield return null;
+                            bool hasHoodNum = CarModels.FindDeep(pc.transform, "NumberBg") != null;
+                            Debug.Log($"SMOKE_V102_TUB_OK: waterStopped={(td != null && td.WaterStopped)} drain={(td != null ? td.DrainProgress : -1f):0.00} hasHoodNum={hasHoodNum}");
+                        }
                     }
                 }
                 GameSession.PlayerStyle.carModel = origModel;
@@ -237,7 +462,7 @@ public class MainMenu : MonoBehaviour
         {
             standingDriver = DriverRig.BuildStanding(anchor, s);
             string id = CarModels.Get(s.carModel).file;
-            float standScale = (id == "baby-walker" || id == "shopping-cart" || id == "kart-oobi") ? 0.88f
+            float standScale = (id == "baby-walker" || id == "shopping-cart") ? 0.88f
                              : (id == "battle-bus" || id == "hunter-car" || id == "suv" || id == "suv-luxury" ? 1.06f : 1.0f);
             standingDriver.transform.localScale = Vector3.one * standScale;
         }
@@ -245,7 +470,18 @@ public class MainMenu : MonoBehaviour
 
     void Update()
     {
-        if (RallyInput.PausePressed && page != Page.Main) Back();
+        Ui.PollFullscreenHotkey();
+        Ui.UpdateMenuNav(true);
+        if ((RallyInput.PausePressed || Ui.MenuBackPressed()) && page != Page.Main) Back();
+        if (page == Page.Garage)
+        {
+            int td = Ui.MenuTabDelta();
+            if (td != 0)
+            {
+                garageTab = (garageTab + td + 6) % 6;
+                Ui.ResetNav(true);
+            }
+        }
 
         if (showCar && page != Page.Garage)
             showCar.Rotate(0f, 12f * Time.deltaTime, 0f, Space.World);
@@ -272,6 +508,17 @@ public class MainMenu : MonoBehaviour
                 }
                 float scroll = m.scroll.ReadValue().y;
                 if (Mathf.Abs(scroll) > 0.01f) orbitDist = Mathf.Clamp(orbitDist - scroll * 0.005f, 6.0f, 18.0f);
+            }
+            var pads = Gamepad.all;
+            for (int i = 0; i < pads.Count; i++)
+            {
+                Vector2 rs = pads[i].rightStick.ReadValue();
+                if (rs.sqrMagnitude > 0.022f)
+                {
+                    orbitYaw += rs.x * 145f * Time.deltaTime;
+                    orbitPitch = Mathf.Clamp(orbitPitch - rs.y * 85f * Time.deltaTime, 5f, 45f);
+                    break;
+                }
             }
 #endif
         }
@@ -321,8 +568,7 @@ public class MainMenu : MonoBehaviour
 
     void OnGUI()
     {
-        Ui.Panel(Ui.R(1640, 18, 256, 48), 0.78f);
-        Ui.Text(Ui.R(1655, 22, 230, 40), $"ÉRMÉK:  {GameSession.Coins} C", 24, TextAnchor.MiddleRight, Ui.Accent);
+        Ui.BeginNavGui();
 
         switch (page)
         {
@@ -334,6 +580,14 @@ public class MainMenu : MonoBehaviour
             case Page.Garage: DrawGarage(); break;
             case Page.Settings: DrawSettings(); break;
             case Page.GpFinal: DrawGpFinal(); break;
+        }
+        if (Ui.Button(Ui.R(Screen.width / Ui.U - 74, 18, 52, 42), "_", 26))
+            Ui.MinimizeWindow();
+        Ui.Text(Ui.R(Screen.width / Ui.U - 860, Screen.height / Ui.U - 36, 840, 28), "Kontroller: D-Pad / Kar | A Kiválaszt | B Vissza | LB/RB Fül | F11 Kijelző mód", 14, TextAnchor.MiddleRight, new Color(1, 1, 1, 0.72f));
+        if (page != lastPage)
+        {
+            Ui.ResetNav(Ui.NavActive);
+            lastPage = page;
         }
     }
 
@@ -350,7 +604,7 @@ public class MainMenu : MonoBehaviour
         if (Ui.Button(Ui.R(40, y, 350, 56), "KARRIER (1967–2026)", 22, true)) page = Page.Career;
         if (Ui.Button(Ui.R(40, y += 68, 350, 56), "EGYEDI VERSENY", 22)) page = Page.PickTrackRace;
         if (Ui.Button(Ui.R(40, y += 68, 350, 56), "OSZTOTT KÉPERNYŐ (2–4 FŐ)", 21)) page = Page.SplitScreen;
-        if (Ui.Button(Ui.R(40, y += 68, 350, 56), "GRAND PRIX (11 FUTAM)", 22)) GameSession.StartGrandPrix();
+        if (Ui.Button(Ui.R(40, y += 68, 350, 56), "GRAND PRIX (12 FUTAM)", 22)) GameSession.StartGrandPrix();
         if (Ui.Button(Ui.R(40, y += 68, 350, 56), "IDŐFUTAM", 22)) page = Page.PickTrackTrial;
         if (Ui.Button(Ui.R(40, y += 68, 350, 56), "GARÁZS & TUNING", 22)) OpenGarage();
         if (Ui.Button(Ui.R(40, y += 68, 350, 56), "BEÁLLÍTÁSOK", 22)) page = Page.Settings;
@@ -480,7 +734,7 @@ public class MainMenu : MonoBehaviour
                 if (Same(CarStyle.Palette[c], st.bodyColor))
                     Ui.Rect(new Rect(cr.x - 3 * Ui.U, cr.y - 3 * Ui.U, cr.width + 6 * Ui.U, cr.height + 6 * Ui.U), Color.white);
                 Ui.Rect(cr, CarStyle.Palette[c]);
-                if (GUI.Button(cr, GUIContent.none, GUIStyle.none)) st.bodyColor = CarStyle.Palette[c];
+                if (Ui.InvisibleButton(cr)) st.bodyColor = CarStyle.Palette[c];
             }
             Ui.Text(Ui.R(cx + 18, cy + 260, cw - 36, 36), $"Hajtás: {entry.drive}  |  {entry.hp} HP  |  Súly: {entry.weightKg} kg", 16, TextAnchor.MiddleLeft, Ui.CyanAccent);
         }
@@ -516,7 +770,7 @@ public class MainMenu : MonoBehaviour
             Ui.Text(Ui.R(240, y + 48, 520, 30), e.desc, 17, TextAnchor.MiddleLeft, new Color(0.84f, 0.86f, 0.90f));
             string trk = TrackLayouts.All[e.trackIndex].name;
             string wth = e.weather == WeatherType.Rainy ? "Esős" : "Napos";
-            Ui.Text(Ui.R(240, y + 84, 520, 30), $"Pálya: {trk}  |  {e.laps} kör  |  {wth}  |  +{e.rewardCoins} C", 18, TextAnchor.MiddleLeft, Ui.CyanAccent);
+            Ui.Text(Ui.R(240, y + 84, 520, 30), $"Pálya: {trk}  |  {e.laps} kör  |  {wth}", 18, TextAnchor.MiddleLeft, Ui.CyanAccent);
 
             if (unlocked && Ui.Button(Ui.R(780, y + 36, 190, 62), "INDÍTÁS", 22, true))
                 GameSession.StartCareerEra(i);
@@ -530,7 +784,7 @@ public class MainMenu : MonoBehaviour
     void DrawTrackPick(bool trial)
     {
         Ui.Panel(Ui.R(46, 36, 1440, 990), 0.88f);
-        Ui.Text(Ui.R(78, 50, 920, 54), trial ? "IDŐFUTAM – PÁLYAVÁLASZTÁS (11 PÁLYA)" : "EGYEDI VERSENY – PÁLYAVÁLASZTÁS (11 PÁLYA)", 34, TextAnchor.MiddleLeft, Ui.Accent);
+        Ui.Text(Ui.R(78, 50, 920, 54), trial ? "IDŐFUTAM – PÁLYAVÁLASZTÁS (12 PÁLYA)" : "EGYEDI VERSENY – PÁLYAVÁLASZTÁS (12 PÁLYA)", 34, TextAnchor.MiddleLeft, Ui.Accent);
 
         Ui.Text(Ui.R(78, 114, 130, 42), "Időjárás:", 22);
         string[] wNames = { "Pálya alap", "Napos", "Esős" };
@@ -549,31 +803,33 @@ public class MainMenu : MonoBehaviour
             }
         }
 
-        // 2 oszlop × 6 sor kártya mind a 11 egyedi terepre és az égi pályára!
+        // 2 oszlop × 7 sor kártya minden pályához (a Rick és Morty Multiverzum pályával együtt!)
         for (int i = 0; i < TrackLayouts.All.Length; i++)
         {
             var l = TrackLayouts.All[i];
             int col = i % 2;
             int row = i / 2;
             float cx = 78 + col * 700;
-            float cy = 168 + row * 124;
+            float cy = 158 + row * 107;
             string extra = trial
                 ? $"{l.biomeLabel}  |  Csúcs: " + GameSession.FormatTime(PlayerPrefs.GetFloat("best_" + l.name, -1f))
                 : $"{l.biomeLabel} — {l.subtitle}";
 
-            Rect r = Ui.R(cx, cy, 676, 112);
-            bool highlight = l.biome == BiomeType.TataCity || l.biome == BiomeType.SkyCloud;
-            if (highlight) Ui.PanelBorder(r, l.biome == BiomeType.SkyCloud ? Ui.CyanAccent : Ui.Accent, 0.82f);
+            Rect r = Ui.R(cx, cy, 676, 98);
+            bool highlight = l.biome == BiomeType.TataCity || l.biome == BiomeType.SkyCloud || l.biome == BiomeType.TataLake || l.biome == BiomeType.RickMorty;
+            Color hCol = l.biome == BiomeType.RickMorty ? new Color(0.36f, 1.0f, 0.28f)
+                       : (l.biome == BiomeType.SkyCloud ? Ui.CyanAccent : Ui.Accent);
+            if (highlight) Ui.PanelBorder(r, hCol, 0.84f);
             else Ui.Panel(r, 0.74f);
 
-            Ui.Text(Ui.R(cx + 16, cy + 6, 474, 34), $"{i + 1}. {l.name}", 23, TextAnchor.MiddleLeft, highlight ? Ui.CyanAccent : Ui.Accent);
-            Ui.TextWrap(Ui.R(cx + 16, cy + 40, 474, 62), extra, 14, TextAnchor.MiddleLeft, Color.white);
-            if (Ui.Button(Ui.R(cx + 506, cy + 26, 152, 58), "RAJT!", 22, true))
+            Ui.Text(Ui.R(cx + 16, cy + 4, 474, 30), $"{i + 1}. {l.name}", 22, TextAnchor.MiddleLeft, highlight ? hCol : Ui.Accent);
+            Ui.TextWrap(Ui.R(cx + 16, cy + 34, 474, 58), extra, 13, TextAnchor.MiddleLeft, Color.white);
+            if (Ui.Button(Ui.R(cx + 506, cy + 20, 152, 56), "RAJT!", 22, true))
             {
                 if (trial) GameSession.StartTimeTrial(i); else GameSession.StartSingleRace(i);
             }
         }
-        if (Ui.Button(Ui.R(78, 935, 240, 58), "Vissza", 24)) page = Page.Main;
+        if (Ui.Button(Ui.R(78, 938, 240, 56), "Vissza", 24)) page = Page.Main;
     }
 
     void DrawGarage()
@@ -617,21 +873,12 @@ public class MainMenu : MonoBehaviour
 
         if (changed) Preview(edit);
 
-        bool owned = GameSession.IsCarOwned(edit.carModel);
-        if (!owned)
+        if (Ui.Button(Ui.R(x, 984, 390, 56), "MENTÉS ÉS TOVÁBB", 24, true))
         {
-            if (Ui.Button(Ui.R(x, 984, 390, 56), $"VÁSÁRLÁS ({entry.price} C)", 22, GameSession.Coins >= entry.price))
-                GameSession.TryBuyCar(edit.carModel);
-        }
-        else
-        {
-            if (Ui.Button(Ui.R(x, 984, 390, 56), "MENTÉS ÉS TOVÁBB", 24, true))
-            {
-                if (nameEdit != null) DriverAvatars.SetName(edit.avatar, nameEdit);
-                edit.driverName = DriverAvatars.Name(edit.avatar);
-                GameSession.PlayerStyle = edit;
-                page = Page.Main;
-            }
+            if (nameEdit != null) DriverAvatars.SetName(edit.avatar, nameEdit);
+            edit.driverName = DriverAvatars.Name(edit.avatar);
+            GameSession.PlayerStyle = edit;
+            page = Page.Main;
         }
         if (Ui.Button(Ui.R(x + 410, 984, 394, 56), "MÉGSE", 24)) Back();
     }
@@ -641,7 +888,7 @@ public class MainMenu : MonoBehaviour
         bool changed = false;
         Ui.Text(Ui.R(x, y, 220, 36), "Kategória szűrő:", 20);
         y += 40;
-        // Két tiszta sorba rendezett kategóriák (MIND + RALLY, DRIFT, VERSENY, KLASSZIKUS, GOKART, EXTRA)
+        // Két tiszta sorba rendezett kategóriák (MIND + RALLY, DRIFT, VERSENY, KLASSZIKUS, EXTRA)
         if (Ui.Button(Ui.R(x, y, 180, 38), "MIND", 16, selectedTierFilter == -1)) selectedTierFilter = -1;
         for (int t = 0; t < CarModels.TierNames.Length; t++)
         {
@@ -680,8 +927,7 @@ public class MainMenu : MonoBehaviour
             var cur = CarModels.Get(edit.carModel);
             Ui.Text(Ui.R(x, y, w, 40), $"{cur.name}   ({posInPool + 1}/{pool.Length})", 26, TextAnchor.MiddleCenter, Ui.Accent);
             y += 46;
-            string status = GameSession.IsCarOwned(edit.carModel) ? "FELOLDVA – GARÁZSBAN" : $"Ár: {cur.price} érme";
-            Ui.Text(Ui.R(x, y, w, 32), status, 20, TextAnchor.MiddleCenter, GameSession.IsCarOwned(edit.carModel) ? Ui.GreenAccent : Color.yellow);
+            Ui.Text(Ui.R(x, y, w, 32), "ELÉRHETŐ – GARÁZSBAN", 20, TextAnchor.MiddleCenter, Ui.GreenAccent);
             y += 46;
         }
         return changed;
@@ -723,6 +969,18 @@ public class MainMenu : MonoBehaviour
         else if (id == "battle-bus")
         {
             s.bodyColor = new Color(0.12f, 0.42f, 0.86f);
+            s.paintFinish = 1;
+            s.pattern = 0;
+        }
+        else if (id == "ecto-1")
+        {
+            s.bodyColor = new Color(0.95f, 0.96f, 0.97f);
+            s.paintFinish = 1;
+            s.pattern = 0;
+        }
+        else if (id == "rick-ship")
+        {
+            s.bodyColor = new Color(0.56f, 0.58f, 0.60f);
             s.paintFinish = 1;
             s.pattern = 0;
         }
@@ -819,7 +1077,7 @@ public class MainMenu : MonoBehaviour
             Ui.Text(new Rect(r.x + 6 * Ui.U, r.y + 146 * Ui.U, 170 * Ui.U, 30 * Ui.U),
                 DriverAvatars.Name(a), 17, TextAnchor.MiddleCenter, sel ? Ui.Accent : Color.white);
 
-            if (GUI.Button(r, GUIContent.none, GUIStyle.none))
+            if (Ui.InvisibleButton(r))
             {
                 edit.avatar = a;
                 nameEdit = DriverAvatars.Name(a);
@@ -860,7 +1118,7 @@ public class MainMenu : MonoBehaviour
             Rect r = Ui.R(x + 230 + (i % 8) * 68, y + (i / 8) * 40, 60, 34);
             if (Same(pal[i], value)) Ui.Rect(new Rect(r.x - 3 * Ui.U, r.y - 3 * Ui.U, r.width + 6 * Ui.U, r.height + 6 * Ui.U), Ui.Accent);
             Ui.Rect(r, pal[i]);
-            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) { value = pal[i]; changed = true; }
+            if (Ui.InvisibleButton(r)) { value = pal[i]; changed = true; }
         }
         y += 88;
         return changed;
@@ -919,10 +1177,13 @@ public class MainMenu : MonoBehaviour
         if (Selector(78, ref y, "Alapért. kamera", CameraFollow.ModeNames, ref camM))
             PlayerPrefs.SetInt("camMode", camM);
 
-        Ui.Text(Ui.R(78, y, 320, 48), "Szabad garázs (minden autó nyitva)", 21);
-        if (Ui.Button(Ui.R(420, y, 220, 48), GameSession.FreeSandbox ? "BEKAPCSOLVA" : "KARRIER MÓD", 19, GameSession.FreeSandbox))
-            GameSession.FreeSandbox = !GameSession.FreeSandbox;
-        y += 80;
+        int dm = Ui.DisplayMode;
+        if (Selector(78, ref y, "Kijelző mód (F11)", Ui.DisplayModeNames, ref dm))
+            Ui.ApplyDisplayMode(dm, true);
+
+        if (Ui.Button(Ui.R(78, y, 260, 50), "Tálcára tétel", 20))
+            Ui.MinimizeWindow();
+        y += 66;
 
         if (Ui.Button(Ui.R(78, y, 260, 60), "Vissza", 24)) page = Page.Main;
     }

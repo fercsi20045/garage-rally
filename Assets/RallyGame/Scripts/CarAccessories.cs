@@ -162,12 +162,34 @@ public static class CarAccessories
             blAnchor.localPosition = new Vector3(0f, Mathf.Lerp(min.y, max.y, 0.44f), rearZ + 0.02f);
         }
 
+        if (!isKart && (!isCart || modelId != "shopping-cart" && modelId != "baby-walker" && modelId != "bathtub"))
+        {
+            // Versenyszám MINDEN autó motorháztetején (kivéve bevásárlókocsi, babajáróka, zuhanykád)!
+            Vector3 numPos;
+            Quaternion numRot = Quaternion.Euler(84f, 0f, 0f);
+            float numSize = 0.46f;
+
+            if (modelId == "batmobile") { numPos = new Vector3(0f, 0.72f, 1.46f); numSize = 0.44f; }
+            else if (modelId == "lowrider") { numPos = new Vector3(0f, 0.71f, 1.28f); numSize = 0.48f; }
+            else if (modelId == "hearse") { numPos = new Vector3(0f, 0.74f, 1.32f); numSize = 0.46f; }
+            else if (modelId == "hunter-car") { numPos = new Vector3(0f, 0.90f, 1.80f); numSize = 0.34f; numRot = Quaternion.Euler(78f, 0f, 0f); }
+            else if (modelId == "battle-bus") { numPos = new Vector3(0f, 1.15f, 1.50f); numSize = 0.48f; numRot = Quaternion.Euler(76f, 0f, 0f); }
+            else if (modelId == "police-car") { numPos = new Vector3(0f, 0.80f, 1.34f); numSize = 0.48f; }
+            else if (modelId == "ecto-1") { numPos = new Vector3(0f, 0.92f, 1.56f); numSize = 0.46f; }
+            else if (modelId == "rick-ship") { numPos = new Vector3(0f, 0.78f, 1.24f); numSize = 0.42f; }
+            else if (modelId == "race-formula") { numPos = new Vector3(0f, 0.50f, 1.12f); numSize = 0.32f; numRot = Quaternion.Euler(80f, 0f, 0f); }
+            else
+            {
+                float hz = Mathf.Lerp(min.z, max.z, 0.76f);
+                float hy = Mathf.Lerp(min.y, max.y, 0.56f) + 0.04f;
+                numPos = new Vector3(0f, hy, hz);
+                numSize = Mathf.Clamp(width * 0.25f, 0.36f, 0.48f);
+            }
+            AddNumberPlate(accRoot, s.number.ToString(), numPos, numRot, numSize);
+        }
+
         if (!isKart && !isCart && !isFormula)
         {
-            float numY = topY + 0.015f;
-            float numZ = Mathf.Lerp(min.z, max.z, 0.45f);
-            AddNumberPlate(accRoot, s.number.ToString(), new Vector3(0f, numY, numZ), Quaternion.Euler(90f, 0f, 0f), 0.36f);
-
             // Valósághű visszapillantó tükrök két oldalon + lökhárítóba simuló rendszámok
             float mirY = Mathf.Lerp(min.y, max.y, 0.57f);
             float mirZ = Mathf.Lerp(min.z, max.z, 0.55f);

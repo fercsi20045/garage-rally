@@ -78,6 +78,29 @@ public static class RallySetup
         Debug.Log($"RallySetup kész! Menü + {TrackLayouts.All.Length} élethű pálya felépítve.");
     }
 
+    public static void BuildTrack11OnlyAndSave()
+    {
+        EnsureFolder(MatDir); EnsureFolder(GenDir); EnsureFolder(TexDir); EnsureFolder(SceneDir);
+        MakeMaterials();
+        armcoMesh = BuildArmcoSegmentMesh();
+        leafCrownMesh = BuildOrganicCrownMesh();
+        pineTierMesh = BuildOrganicPineMesh();
+        boulderMesh = BuildBoulderMesh();
+        crystalSpikeMesh = BuildCrystalSpikeMesh();
+        wavingFlagMesh = BuildWavingFlagMesh();
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+        if (prefab == null) prefab = BuildCarPrefab();
+        string p = BuildTrackScene(TrackLayouts.All[11], prefab);
+        var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+        if (!list.Exists(s => s.path == p))
+        {
+            list.Add(new EditorBuildSettingsScene(p, true));
+            EditorBuildSettings.scenes = list.ToArray();
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("Track_11 (Tata Öreg-tó) felépítve és hozzáadva a buildhez: " + p);
+    }
+
     // ---------------- Jármű Előkép Generálás ----------------
 
     static void GenerateMissingCarPreviews(GameObject carPrefab)
@@ -1343,8 +1366,8 @@ public static class RallySetup
         {
             int idx = Mathf.Clamp(Mathf.RoundToInt(n * f), 12, n - 12);
             if (lakeAreaMask[idx]) idx = (idx + 14) % n;
-            float span = Mathf.Min(3.4f, layout.width * 0.28f);
-            for (int lane = -1; lane <= 1; lane++)
+            float span = Mathf.Min(2.45f, layout.width * 0.20f);
+            for (int lane = -2; lane <= 2; lane++)
                 ItemBox.Spawn(boxRoot, pts[idx] + right[idx] * (lane * span), Quaternion.LookRotation(tan[idx]));
         }
 

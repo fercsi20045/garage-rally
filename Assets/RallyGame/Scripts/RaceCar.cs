@@ -34,6 +34,15 @@ public class RaceCar : MonoBehaviour
     int lastSafeIndex;
     bool exploding;
     float explodeTimer;
+    bool reassembling;
+    float reassembleTimer;
+    bool abducted;
+    public float portalFlashTimer;
+    public float wrongWayTimer;
+    public bool WrongWay => wrongWayTimer > 0.35f;
+    public bool Reassembling => reassembling;
+    public bool IsAbducted => abducted;
+    public TrackPath Track => path;
 
     public float Progress
     {
@@ -61,23 +70,29 @@ public class RaceCar : MonoBehaviour
         lastSafeIndex = index;
         exploding = false;
         explodeTimer = 0f;
+        reassembling = false;
+        reassembleTimer = 0f;
+        abducted = false;
+        portalFlashTimer = 0f;
+        wrongWayTimer = 0f;
     }
 
     public void Tick(float raceTime)
     {
         if (path == null) return;
+        if (portalFlashTimer > 0f) portalFlashTimer = Mathf.Max(0f, portalFlashTimer - Time.deltaTime);
         int n = path.Count;
         int prev = index;
         index = path.FindNearest(transform.position, prev);
 
         float off = OffsetFromLine();
-        if (!exploding && transform.position.y >= path.main[index].y - 3.5f && off < path.width * 0.55f + 3f)
+        if (!exploding && !abducted && transform.position.y >= path.main[index].y - 3.5f && off < path.width * 0.55f + 3f)
             lastSafeIndex = index;
         if (off < path.width * 0.5f + 12f) sectorMask |= 1 << Mathf.Min(Sectors - 1, index * Sectors / n);
         if (SectorCount >= Sectors / 2) passedHalf = true;
 
-        bool forwardCross = prev > n * 0.75f && index < n * 0.25f;
-        bool backwardCross = prev < n * 0.25f && index > n * 0.75f;
+        bool forwardCross = !abducted && prev > n * 0.75f && index < n * 0.25f;
+        bool backwardCross = !abducted && prev < n * 0.25f && index > n * 0.75f;
         if (forwardCross && passedHalf)
         {
             int missed = Sectors - SectorCount;
@@ -121,10 +136,116 @@ public class RaceCar : MonoBehaviour
         finishTime = raceTime + cutPenalty;
     }
 
+    void SetCarCollidersEnabled(bool enabled)
+    {
+        foreach (var c in GetComponentsInChildren<Collider>(true))
+            if (c != null) c.enabled = enabled;
+    }
+
+    Vector3 FindFreeRespawnPos(int baseIdx, out Quaternion rot)
+    {
+        var allCars = FindObjectsByType<RaceCar>(FindObjectsSortMode.None);
+        int[] idxOffsets = { 0, -4, 4, -8, 8 };
+        float[] latOffsets = { 0f, -3.8f, 3.8f, -6.2f, 6.2f };
+        int chosenIdx = path.Wrap(baseIdx);
+        rot = Quaternion.LookRotation(path.tangents[chosenIdx]);
+        Vector3 fallback = path.main[chosenIdx] + Vector3.up * 0.95f;
+
+        foreach (int io in idxOffsets)
+        {
+            int ci = path.Wrap(baseIdx + io);
+            Vector3 t = path.tangents[ci];
+            Vector3 r = Vector3.Cross(Vector3.up, t);
+            foreach (float lo in latOffsets)
+            {
+                Vector3 cand = path.main[ci] + r * lo + Vector3.up * 0.95f;
+                bool blocked = false;
+                for (int k = 0; k < allCars.Length; k++)
+                {
+                    var other = allCars[k];
+                    if (other == null || other == this) continue;
+                    Vector3 d = other.transform.position - cand; d.y = 0f;
+                    if (d.sqrMagnitude < 4.2f * 4.2f) { blocked = true; break; }
+                }
+                if (!blocked) { index = ci; rot = Quaternion.LookRotation(t); return cand; }
+            }
+        }
+        return fallback;
+    }
+
+    public void TeleportThroughPortal(Vector3 exitPos, Quaternion exitRot, int exitIdx, Vector3 outVel)
+    {
+        index = exitIdx;
+        lastSafeIndex = exitIdx;
+        int curSec = Mathf.Clamp(exitIdx * Sectors / Mathf.Max(1, path != null ? path.Count : 1), 0, Sectors - 1);
+        sectorMask |= (1 << curSec);
+        if (SectorCount >= Sectors / 2) passedHalf = true;
+        upsideDownTimer = stuckTimer = wrongWayTimer = 0f;
+        portalFlashTimer = 0.34f;
+        Car.Teleport(exitPos, exitRot);
+        var rb = GetComponent<Rigidbody>();
+        if (rb != null && !rb.isKinematic)
+        {
+            rb.linearVelocity = outVel;
+            rb.angularVelocity = Vector3.zero;
+        }
+        if (isPlayer)
+        {
+            foreach (var cf in FindObjectsByType<CameraFollow>(FindObjectsSortMode.None))
+                if (cf != null && cf.target == transform) cf.SnapBehindNow();
+            var aud = FindAnyObjectByType<RallyAudio>();
+            if (aud != null) aud.PlayBeep(true);
+        }
+    }
+
+    public void SetAbducted(bool active)
+    {
+        abducted = active;
+        SetCarCollidersEnabled(!active);
+        if (Car != null) Car.controlsEnabled = !active;
+        var rb = GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            rb.isKinematic = active;
+            if (!active) rb.angularVelocity = Vector3.zero;
+        }
+        upsideDownTimer = stuckTimer = wrongWayTimer = 0f;
+    }
+
+    public void TeleportNextToLeader(Vector3 pos, Quaternion rot, int leaderIdx, int leaderLaps, bool leaderPassedHalf, Vector3 forwardVel)
+    {
+        index = leaderIdx;
+        lastSafeIndex = leaderIdx;
+        lapsCompleted = leaderLaps;
+        passedHalf = leaderPassedHalf;
+        int curSec = Mathf.Clamp(leaderIdx * Sectors / Mathf.Max(1, path != null ? path.Count : 1), 1, Sectors);
+        sectorMask = (1 << curSec) - 1;
+        SetAbducted(false);
+        Car.Teleport(pos, rot);
+        var rb = GetComponent<Rigidbody>();
+        if (rb != null && !rb.isKinematic) rb.linearVelocity = forwardVel;
+    }
+
     void AutoRecover()
     {
-        if (finished) return;
+        if (finished || abducted) return;
         float dt = Time.deltaTime;
+
+        if (reassembling)
+        {
+            reassembleTimer -= dt;
+            if (reassembleTimer <= 0f)
+            {
+                reassembling = false;
+                var fx = GetComponent<CarEffects>();
+                if (fx) fx.FinishReassemble();
+                SetCarCollidersEnabled(true);
+                var rb = GetComponent<Rigidbody>();
+                if (rb) rb.isKinematic = false;
+                Car.controlsEnabled = true;
+            }
+            return;
+        }
 
         if (exploding)
         {
@@ -132,22 +253,47 @@ public class RaceCar : MonoBehaviour
             if (explodeTimer <= 0f)
             {
                 exploding = false;
-                var rb = GetComponent<Rigidbody>();
-                if (rb) rb.isKinematic = false;
-                var fx = GetComponent<CarEffects>();
-                if (fx) fx.RestoreIntactVisuals();
-                Car.controlsEnabled = true;
                 RespawnExactCenter(lastSafeIndex);
+                reassembling = true;
+                reassembleTimer = 2.0f; // 2 mp respawn animáció, hitbox nélkül!
+                SetCarCollidersEnabled(false);
+                var rb = GetComponent<Rigidbody>();
+                if (rb) rb.isKinematic = true;
+                Car.controlsEnabled = false;
+                var fx = GetComponent<CarEffects>();
+                if (fx) fx.BeginReassemble(2.0f);
             }
             return;
         }
         if (!Car.controlsEnabled) return;
+
+        // Rossz irány érzékelés: 5 mp után automatikusan megfordítja a járművet menetirányba!
+        float align = Vector3.Dot(transform.forward, path.tangents[index]);
+        if (align < -0.25f && Car.SpeedKmh > 4f)
+        {
+            wrongWayTimer += dt;
+            if (wrongWayTimer >= 5.0f)
+            {
+                wrongWayTimer = 0f;
+                var rb = GetComponent<Rigidbody>();
+                Quaternion goodRot = Quaternion.LookRotation(path.tangents[index], Vector3.up);
+                if (rb != null)
+                {
+                    rb.rotation = goodRot;
+                    rb.linearVelocity = path.tangents[index] * Mathf.Clamp(Car.SpeedKmh / 3.6f * 0.5f, 4f, 14f);
+                    rb.angularVelocity = Vector3.zero;
+                }
+                transform.rotation = goodRot;
+            }
+        }
+        else wrongWayTimer = 0f;
 
         bool skyFall = path.isSkyTrack && transform.position.y < path.main[lastSafeIndex].y - 11.5f;
         if (skyFall || transform.position.y < -35f || Car.Health <= 0f)
         {
             exploding = true;
             explodeTimer = 1.45f;
+            SetCarCollidersEnabled(false);
             Car.controlsEnabled = false;
             var rb = GetComponent<Rigidbody>();
             if (rb) rb.isKinematic = true;
@@ -169,22 +315,25 @@ public class RaceCar : MonoBehaviour
     void RespawnExactCenter(int i)
     {
         upsideDownTimer = stuckTimer = 0f;
-        i = path.Wrap(i);
-        index = i;
-        Vector3 p = path.main[i];
-        Vector3 t = path.tangents[i];
+        Vector3 freePos = FindFreeRespawnPos(i, out Quaternion freeRot);
         Car.ResetHealth();
-        Car.Teleport(p + Vector3.up * 0.85f, Quaternion.LookRotation(t));
+        Car.Teleport(freePos, freeRot);
     }
 
     public void Respawn()
     {
+        bool wasExploding = exploding;
         exploding = false;
+        reassembling = false;
+        SetCarCollidersEnabled(true);
         Car.controlsEnabled = true;
         var rb = GetComponent<Rigidbody>();
         if (rb) rb.isKinematic = false;
-        var fx = GetComponent<CarEffects>();
-        if (fx) fx.RestoreIntactVisuals();
+        if (wasExploding)
+        {
+            var fx = GetComponent<CarEffects>();
+            if (fx) fx.RestoreIntactVisuals();
+        }
         upsideDownTimer = stuckTimer = 0f;
         int i = index;
         // Ha a közeli pont híd alatti völgy vagy tó közepe felett van, keressük a legközelebbi száraz, biztonságos pontot
@@ -196,12 +345,10 @@ public class RaceCar : MonoBehaviour
                 if (!path.lakeMask[fwd]) { i = fwd; break; }
             }
         }
-        Vector3 p = path.main[i];
-        Vector3 t = path.tangents[i];
-        Vector3 right = Vector3.Cross(Vector3.up, t);
-        p += right * Random.Range(-2.5f, 2.5f);
-        Car.ResetHealth();
-        Car.Teleport(p + Vector3.up * 1.2f, Quaternion.LookRotation(t));
+        Vector3 freePos = FindFreeRespawnPos(i, out Quaternion freeRot);
+        // Kézi újra-spawnnál ugyanazzal az életerővel folytatódik a játék, sebezhetetlenség nélkül!
+        Car.PrepareManualRespawn();
+        Car.Teleport(freePos, freeRot);
     }
 
     void OnCollisionEnter(Collision c)

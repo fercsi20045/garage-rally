@@ -162,21 +162,58 @@ public static class RallyInput
 #endif
     }
 
-    public static bool CameraPressedFor(int playerIdx, int totalHumans)
+    public static bool ItemHeldFor(int playerIdx, int totalHumans)
     {
 #if ENABLE_INPUT_SYSTEM
         var k = Keyboard.current;
         var pads = Gamepad.all;
         Gamepad g = playerIdx < pads.Count ? pads[playerIdx] : (totalHumans == 1 ? Gamepad.current : null);
-        bool gPress = g != null && (g.rightShoulder.wasPressedThisFrame || g.dpad.up.wasPressedThisFrame); // RB = kamera
-        if (k == null) return gPress;
-        if (playerIdx == 0) return k.cKey.wasPressedThisFrame || gPress;
-        if (playerIdx == 1) return k.periodKey.wasPressedThisFrame || gPress;
-        if (playerIdx == 2) return k.pKey.wasPressedThisFrame || gPress;
-        if (playerIdx == 3) return k.numpadPlusKey.wasPressedThisFrame || k.insertKey.wasPressedThisFrame || gPress;
-        return gPress;
+        bool gHeld = g != null && g.buttonWest.isPressed;
+        if (k == null) return gHeld;
+        if (playerIdx == 0)
+            return k.eKey.isPressed || (totalHumans <= 1 && (k.qKey.isPressed || k.fKey.isPressed)) || gHeld;
+        if (playerIdx == 1)
+            return k.backspaceKey.isPressed || k.rightAltKey.isPressed || k.backslashKey.isPressed || gHeld;
+        if (playerIdx == 2)
+            return k.digit9Key.isPressed || k.yKey.isPressed || gHeld;
+        if (playerIdx == 3)
+            return k.numpad0Key.isPressed || k.numpadMultiplyKey.isPressed || gHeld;
+        return gHeld;
 #else
-        return playerIdx == 0 && Input.GetKeyDown(KeyCode.C);
+        return playerIdx == 0 && Input.GetKey(KeyCode.E);
+#endif
+    }
+
+    // Rakéta hátrafelé lövése: kontrolleren bal kar / D-Pad lefelé (vagy S/Le billentyű)
+    public static bool AimBackFor(int playerIdx, int totalHumans)
+    {
+#if ENABLE_INPUT_SYSTEM
+        var pads = Gamepad.all;
+        Gamepad g = playerIdx < pads.Count ? pads[playerIdx] : (totalHumans == 1 ? Gamepad.current : null);
+        if (g != null && (g.leftStick.y.ReadValue() < -0.55f || g.dpad.down.isPressed)) return true;
+        var k = Keyboard.current;
+        if (k != null && totalHumans <= 1 && playerIdx == 0 && (k.sKey.isPressed || k.downArrowKey.isPressed)) return true;
+#endif
+        return false;
+    }
+
+    public static bool CameraPressedFor(int playerIdx, int totalHumans) => false;
+
+    public static bool LookBackHeldFor(int playerIdx, int totalHumans)
+    {
+#if ENABLE_INPUT_SYSTEM
+        var k = Keyboard.current;
+        var pads = Gamepad.all;
+        Gamepad g = playerIdx < pads.Count ? pads[playerIdx] : (totalHumans == 1 ? Gamepad.current : null);
+        bool gHeld = g != null && (g.rightShoulder.isPressed || g.dpad.up.isPressed); // RB / D-Pad fel = hátranézés
+        if (k == null) return gHeld;
+        if (playerIdx == 0) return k.cKey.isPressed || gHeld;
+        if (playerIdx == 1) return k.periodKey.isPressed || gHeld;
+        if (playerIdx == 2) return k.pKey.isPressed || gHeld;
+        if (playerIdx == 3) return k.numpadPlusKey.isPressed || k.insertKey.isPressed || gHeld;
+        return gHeld;
+#else
+        return playerIdx == 0 && Input.GetKey(KeyCode.C);
 #endif
     }
 

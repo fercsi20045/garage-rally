@@ -67,7 +67,7 @@ public static class GameSession
         }
     }
 
-    public static readonly int[] GpTracks = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+    public static readonly int[] GpTracks = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
     public static int GpRound;
     public static readonly Dictionary<string, int> GpPoints = new Dictionary<string, int>();
     public static bool ShowGpFinal;
@@ -84,14 +84,14 @@ public static class GameSession
 
     public static int Coins
     {
-        get => PlayerPrefs.GetInt("coins", 3500);
-        set { PlayerPrefs.SetInt("coins", Mathf.Max(0, value)); PlayerPrefs.Save(); }
+        get => 0;
+        set { }
     }
 
     public static bool FreeSandbox
     {
-        get => PlayerPrefs.GetInt("freeSandbox", 1) == 1;
-        set { PlayerPrefs.SetInt("freeSandbox", value ? 1 : 0); PlayerPrefs.Save(); }
+        get => true;
+        set { }
     }
 
     public static int CareerProgress
@@ -100,24 +100,9 @@ public static class GameSession
         set { PlayerPrefs.SetInt("careerProgress", Mathf.Clamp(value, 0, Eras.Length)); PlayerPrefs.Save(); }
     }
 
-    public static bool IsCarOwned(int idx)
-    {
-        if (FreeSandbox) return true;
-        var entry = CarModels.Get(idx);
-        if (entry.price <= 0) return true;
-        return PlayerPrefs.GetInt("carOwned_" + entry.file, 0) == 1;
-    }
+    public static bool IsCarOwned(int idx) => true;
 
-    public static bool TryBuyCar(int idx)
-    {
-        var entry = CarModels.Get(idx);
-        if (IsCarOwned(idx)) return true;
-        if (Coins < entry.price) return false;
-        Coins -= entry.price;
-        PlayerPrefs.SetInt("carOwned_" + entry.file, 1);
-        PlayerPrefs.Save();
-        return true;
-    }
+    public static bool TryBuyCar(int idx) => true;
 
     static CarStyle playerStyle;
     public static CarStyle PlayerStyle
